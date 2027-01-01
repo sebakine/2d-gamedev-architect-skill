@@ -321,46 +321,28 @@ if(motion){
   sync();
 }
 
-// Lumen marks the current section along the lower edge of the sticky navigation.
+// Mark the section you are reading in the navigation.
 const navigation=document.querySelector('.topbar nav');
 if(navigation){
-  const marker=document.createElement('span');
-  marker.className='lumen-guide';
-  marker.setAttribute('aria-hidden','true');
-  navigation.append(marker);
   const links=[...navigation.querySelectorAll('a[href^="#"]')];
   const sections=links.map(link=>document.querySelector(link.hash));
-  const heroScene=document.querySelector('.hero');
-  const campScene=document.querySelector('.outro');
-  let hovered,focused,current,queued;
+  let current,queued;
   function locate(){
     queued=false;
     const bar=navigation.getBoundingClientRect();
-    const heroBox=heroScene.getBoundingClientRect();
-    const atRoof=heroBox.bottom>bar.bottom+heroBox.height*.42;
     let nearest=0,top=-Infinity;
     sections.forEach((section,i)=>{
       const y=section.getBoundingClientRect().top;
       if(y<=bar.bottom+innerHeight*.24 && y>top){nearest=i;top=y;}
     });
-    const link=links[nearest];
-    if(current!==link){
-      current?.removeAttribute('aria-current');
-      current=link;
-      link.setAttribute('aria-current','location');
-    }
-    const target=hovered || (focused?.matches(':focus-visible') && focused) || (link.offsetWidth?link:links[0]);
-    const box=target.getBoundingClientRect();
-    marker.style.left=(box.left+box.width/2-bar.left)+'px';
-    marker.classList.toggle('flying',!atRoof && campScene.getBoundingClientRect().top>innerHeight*.55);
+    if(current===links[nearest]) return;
+    current?.removeAttribute('aria-current');
+    current=links[nearest];
+    current.setAttribute('aria-current','location');
   }
   function queue(){
     if(!queued){queued=true;requestAnimationFrame(locate);}
   }
-  navigation.addEventListener('pointerover',e=>{if(e.pointerType!=='touch') hovered=e.target.closest('a');queue();});
-  navigation.addEventListener('pointerleave',()=>{hovered=null;queue();});
-  navigation.addEventListener('focusin',e=>{focused=e.target.closest('a');queue();});
-  navigation.addEventListener('focusout',()=>{focused=null;queue();});
   addEventListener('scroll',queue,{passive:true});
   addEventListener('resize',queue);
   locate();

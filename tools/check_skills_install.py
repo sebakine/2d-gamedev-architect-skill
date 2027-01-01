@@ -81,15 +81,19 @@ def probe(cli, revision, slim, agent="codex", working_runtime=False, standalone=
                 timeout=60,
             )
             safe_extract(archive, source)
+        # Revisions before the skill moved out of the repository root keep the old layout.
+        content = source / "skills" / NAME
+        if standalone or not content.is_dir():
+            content = source
         runtime = ([p.relative_to(source).as_posix() for p in source.rglob("*") if p.is_file()] if standalone
                    else (source / "runtime-files.txt").read_text(encoding="utf8").splitlines())
         if slim:
             stage = base / "portable" / NAME
             for rel in runtime:
                 (stage / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source / rel, stage / rel)
-            source = stage
-        routes = json.loads((source / "routes.json").read_text(encoding="utf8"))
+                shutil.copyfile(content / rel, stage / rel)
+            source = content = stage
+        routes = json.loads((content / "routes.json").read_text(encoding="utf8"))
         if len(routes) != 29 or not set(routes.values()).issubset(runtime):
             raise ValueError("Incomplete routing inventory")
         state = game / "docs/STATE.md"
@@ -108,18 +112,18 @@ def probe(cli, revision, slim, agent="codex", working_runtime=False, standalone=
         dest = game / (".claude" if agent == "claude-code" else ".agents") / "skills" / name
 
         def install():
-            run("add", source, "--agent", agent, "--copy", "-y")
+            run("add", source, "--skill", name, "--agent", agent, "--copy", "-y")
             files = {p.relative_to(dest).as_posix(): p.read_bytes() for p in dest.rglob("*") if p.is_file()}
             if not files:
                 raise ValueError([str(p.relative_to(game)) for p in game.rglob("SKILL.md")])
             return files
 
         files = install()
-        missing = [name for name in runtime if files.get(name) != (source / name).read_bytes()]
+        missing = [name for name in runtime if files.get(name) != (content / name).read_bytes()]
         extra = sorted(set(files) - set(runtime))
         print(json.dumps(dict(agent=agent, version=version, files=len(files), bytes=sum(map(len, files.values())),
                               missing=missing, extra=len(extra), folders=sorted({s.split('/')[0] for s in extra}))))
-        if missing or ((slim or standalone) and extra) or install() != files or state.read_bytes() != b"original":
+        if missing or ((slim or standalone or content != source) and extra) or install() != files or state.read_bytes() != b"original":
             raise ValueError("Runtime incomplete or repeat install changed the game")
         run("remove", name, "--agent", agent, "-y")
         if state.read_bytes() != b"original" or dest.exists():

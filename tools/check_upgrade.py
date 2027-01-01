@@ -28,7 +28,7 @@ def verify(previous, root, host, folder):
     docs = root / "docs"
     docs.mkdir()
     (docs / "GDD.md").write_bytes(b"Original design")
-    (docs / "STATE.md").write_bytes((BASE / "templates/STATE_TEMPLATE.md").read_bytes())
+    (docs / "STATE.md").write_bytes((BASE / "skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md").read_bytes())
     original = snapshot(docs)
     dest = root / folder / "2d-gamedev-architect-skill"
     args = ["--host", host]
@@ -40,7 +40,7 @@ def verify(previous, root, host, folder):
     run(CURRENT, root, "update", *args)
     backup, = (root / ".gda-backups").iterdir()
     check(snapshot(backup) == old, "Backup contents mismatch")
-    expected = {Path(name): (BASE / name).read_bytes()
+    expected = {Path(name): (BASE / "skills/2d-gamedev-architect-skill" / name).read_bytes()
                 for name in (BASE / "runtime-files.txt").read_text(encoding="utf8").splitlines()}
     check(snapshot(dest) == expected, "Updated files differ from runtime-files.txt")
     run(CURRENT, root, "update", *args)

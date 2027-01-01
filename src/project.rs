@@ -9,7 +9,10 @@ use std::{
 const MAX_MARKER_BYTES: u64 = 4 * 1024 * 1024;
 
 pub fn routes() -> BTreeMap<String, String> {
-    serde_json::from_str(include_str!("../routes.json")).expect("bundled routes")
+    serde_json::from_str(include_str!(
+        "../skills/2d-gamedev-architect-skill/routes.json"
+    ))
+    .expect("bundled routes")
 }
 
 fn read(root: &Path, name: &str) -> Result<Option<String>, String> {

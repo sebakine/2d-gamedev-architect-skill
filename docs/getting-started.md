@@ -1,6 +1,6 @@
 # First Session
 
-Install GDA with **one** method: the [Claude Official Directory](https://claude.ai/customize/plugins/id/3b3d677e-1a5e-47b3-9bcd-b6aff29e142c%40anthropic-plugin-directory?via=directory), the [standalone ZIP](installation.md), `gda install --host cursor --root ../game`, or `npx skills add sebakine/2d-gamedev-architect-skill --list`.
+Install GDA with **one** method: the [Claude Official Directory](https://claude.ai/customize/plugins/id/3b3d677e-1a5e-47b3-9bcd-b6aff29e142c%40anthropic-plugin-directory?via=directory), the [standalone ZIP](installation.md), `gda install --host cursor --root ../game`, or `npx skills add sebakine/2d-gamedev-architect-skill --skill 2d-gamedev-architect-skill`.
 
 Open a new session in your game root and describe your idea in plain language:
 

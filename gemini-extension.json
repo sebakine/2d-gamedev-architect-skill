@@ -3,7 +3,7 @@
   "version": "1.5.0",
   "license": "Apache-2.0",
   "description": "Co-create, architect, review, and test 2D & 2.5D games in Godot 4, Unity, Phaser, KAPLAY and Bevy (Rust) with studio routing, failure memory, and a local Rust MCP server.",
-  "contextFileName": "SKILL.md",
+  "contextFileName": "skills/2d-gamedev-architect-skill/SKILL.md",
   "mcpServers": {
     "gda": {
       "command": "gda",

@@ -89,7 +89,7 @@ gda report gameplay.json qa.json --json
 gda report gameplay.json qa.json --sarif > review.sarif
 ```
 
-Pass one file per reviewer for a single revision. See the [evidence format](../templates/REVIEW_PROTOCOL.md). The Rust CLI reads existing evidence locally. It does not launch agents or verify their claims. Keep input files separate from the output. Capture stdout even on exit 1. `--json` and Markdown retain all findings including `verified` history for auditability; `--sarif` emits only unresolved (`open` and `unverified`) findings so verified history does not trigger stale Code Scanning alerts.
+Pass one file per reviewer for a single revision. See the [evidence format](../skills/2d-gamedev-architect-skill/templates/REVIEW_PROTOCOL.md). The Rust CLI reads existing evidence locally. It does not launch agents or verify their claims. Keep input files separate from the output. Capture stdout even on exit 1. `--json` and Markdown retain all findings including `verified` history for auditability; `--sarif` emits only unresolved (`open` and `unverified`) findings so verified history does not trigger stale Code Scanning alerts.
 
 | Exit | Meaning |
 |---|---|

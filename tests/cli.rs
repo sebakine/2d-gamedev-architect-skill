@@ -26,8 +26,8 @@ fn inspect_games_without_mutation() {
     assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
     fs::create_dir(root.join("docs")).unwrap();
     let path = root.join("docs/STATE.md");
-    let valid =
-        include_str!("../templates/STATE_TEMPLATE.md").replace("Engine=undecided", "Engine=godot");
+    let valid = include_str!("../skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md")
+        .replace("Engine=undecided", "Engine=godot");
     fs::write(&path, &valid).unwrap();
     fs::write(root.join("project.godot"), "[application]").unwrap();
     assert_eq!(check("validate", 0)["markers"][0][0], "godot");
@@ -216,8 +216,8 @@ fn routing_respects_existing_games_and_design_gates() {
     assert_eq!(next("/review"), "/review");
     fs::create_dir(root.join("docs")).unwrap();
     let state = root.join("docs/STATE.md");
-    let mut text =
-        include_str!("../templates/STATE_TEMPLATE.md").replace("Phase=/pitch", "Phase=/qa");
+    let mut text = include_str!("../skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md")
+        .replace("Phase=/pitch", "Phase=/qa");
     fs::write(&state, &text).unwrap();
     assert_eq!(next("/resume"), "/qa");
     assert_eq!(next("/prototype"), "/pitch");
@@ -245,7 +245,7 @@ fn review_exit_codes_and_evidence() {
             .as_nanos()
     ));
     fs::create_dir(&root).unwrap();
-    let sample = include_str!("../templates/REVIEW_PROTOCOL.md")
+    let sample = include_str!("../skills/2d-gamedev-architect-skill/templates/REVIEW_PROTOCOL.md")
         .split("```json")
         .nth(1)
         .unwrap()
@@ -758,7 +758,7 @@ fn slop_detector_catches_ai_gamedev_antipatterns() {
     fs::write(root.join("project.godot"), "config_version=5\n").unwrap();
     fs::write(
         root.join("docs/STATE.md"),
-        include_str!("../templates/STATE_TEMPLATE.md")
+        include_str!("../skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md")
             .replace("Engine=undecided", "Engine=godot")
             .replace("PPU=undecided", "PPU=16"),
     )

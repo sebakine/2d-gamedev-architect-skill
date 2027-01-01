@@ -7,7 +7,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 BIN = BASE / 'target/release' / ('gda.exe' if os.name == 'nt' else 'gda')
-sys.path.insert(0, str(BASE / 'scripts'))
+sys.path.insert(0, str(BASE / 'skills/2d-gamedev-architect-skill/scripts'))
 from init_project import initialize
 from validate_state import validate
 

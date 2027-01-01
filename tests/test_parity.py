@@ -10,7 +10,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 RUST_BIN = BASE / "target/release" / ("gda.exe" if os.name == "nt" else "gda")
-TEMPLATE = (BASE / "templates/STATE_TEMPLATE.md").read_text(encoding="utf8")
+TEMPLATE = (BASE / "skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md").read_text(encoding="utf8")
 
 
 class ParityTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class ParityTests(unittest.TestCase):
             ({"dependencies": {"phaser": "3"}}, "web", True),
             ({"devDependencies": {"eslint": "9"}}, "unity", True),
         ]
-        for cmd in ([RUST_BIN, "init"], [sys.executable, BASE / "scripts/init_project.py"]):
+        for cmd in ([RUST_BIN, "init"], [sys.executable, BASE / "skills/2d-gamedev-architect-skill/scripts/init_project.py"]):
             for package, engine, valid in cases:
                 with self.subTest(cmd=cmd, package=package), tempfile.TemporaryDirectory() as tmp:
                     path = Path(tmp) / "package.json"
@@ -62,7 +62,7 @@ class ParityTests(unittest.TestCase):
                  ('[dependencies]\nbevy_utils="0.17"', 0),
                  ('[dependencies]\nbevy="0.17"', 2),
                  ('[workspace.dependencies]\nbevy = "0.17"', 2)]
-        for cmd in ([RUST_BIN, "init"], [sys.executable, BASE / "scripts/init_project.py"]):
+        for cmd in ([RUST_BIN, "init"], [sys.executable, BASE / "skills/2d-gamedev-architect-skill/scripts/init_project.py"]):
             for cargo, expected in cases:
                 with self.subTest(cmd=cmd, cargo=cargo), tempfile.TemporaryDirectory() as tmp:
                     (Path(tmp) / "Cargo.toml").write_text(cargo, encoding="utf8")
@@ -84,7 +84,7 @@ class ParityTests(unittest.TestCase):
                 extra = ["--layered"] if layered else []
                 subprocess.run([RUST_BIN, "init", "--engine", "web", "--root", str(rs_dir), *extra],
                                check=True, capture_output=True, timeout=15)
-                subprocess.run([sys.executable, BASE / "scripts/init_project.py", "--engine", "web", "--root", str(py_dir), *extra],
+                subprocess.run([sys.executable, BASE / "skills/2d-gamedev-architect-skill/scripts/init_project.py", "--engine", "web", "--root", str(py_dir), *extra],
                                check=True, capture_output=True, timeout=15)
                 rs_tree = sorted(p.relative_to(rs_dir).as_posix() for p in rs_dir.rglob("*"))
                 py_tree = sorted(p.relative_to(py_dir).as_posix() for p in py_dir.rglob("*"))
@@ -122,7 +122,7 @@ class ParityTests(unittest.TestCase):
                 with self.subTest(label=label):
                     state_file.write_text(content, encoding="utf8")
                     py = subprocess.run(
-                        [sys.executable, str(BASE / "scripts/validate_state.py"), str(root)],
+                        [sys.executable, str(BASE / "skills/2d-gamedev-architect-skill/scripts/validate_state.py"), str(root)],
                         capture_output=True,
                         timeout=15,
                     )
@@ -144,7 +144,7 @@ class ParityTests(unittest.TestCase):
 
     @unittest.skipUnless(RUST_BIN.is_file(), "Build the release CLI first")
     def test_init_canvas_conflict_and_undecided_state_parity(self):
-        for cmd in ([RUST_BIN, "init"], [sys.executable, BASE / "scripts/init_project.py"]):
+        for cmd in ([RUST_BIN, "init"], [sys.executable, BASE / "skills/2d-gamedev-architect-skill/scripts/init_project.py"]):
             with self.subTest(cmd=cmd, case="canvas_conflict"), tempfile.TemporaryDirectory() as tmp:
                 html = Path(tmp) / "index.html"
                 html.write_text("<canvas id='g'></canvas><script src='main.js'></script>", encoding="utf8")
