@@ -41,7 +41,7 @@ class DistributionCandidate(unittest.TestCase):
     def test_candidate_checksums_manifest_and_packaging_hygiene(self):
         self.assertEqual(self.manifest["status"], "private_local_candidate")
         self.assertFalse(self.manifest["published"])
-        self.assertEqual(self.manifest["frozen_claude_directory_version"], "1.3.5")
+        self.assertEqual(self.manifest["frozen_claude_directory_version"], "1.5.1")
 
         sums = (CANDIDATE / "SHA256SUMS.txt").read_text(encoding="utf8").splitlines()
         parsed_sums = {}
@@ -126,6 +126,8 @@ class DistributionCandidate(unittest.TestCase):
                 [claude_bin, "plugin", "validate", str(self.root / "plugin-claude")],
                 capture_output=True,
                 text=True,
+                encoding="utf8",
+                errors="replace",
                 timeout=30,
             )
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)

@@ -1,6 +1,6 @@
 # /art — visual direction, anti-coder-art pipeline & audio craft
 
-Roles: `technical-artist` + `shader-vfx-artist` + `sound-designer`. Write `docs/ART_AUDIO.md` locking the chosen visual track, asset pipeline, lighting/shader bar, texture/audio budgets and import presets before producing final assets.
+Roles: `technical-artist` + `shader-vfx-artist` + `sound-designer`. Present direction in chat or write docs/ART_AUDIO.md locking the chosen visual track, asset pipeline, lighting/shader bar, texture/audio budgets and import presets before producing final assets.
 
 ## Anti-Coder-Art Standard
 Placeholder rectangles (`ColorRect`), script-drawn ASCII pixel grids and single-oscillator sine beeps are allowed **only inside `/prototype` graybox**. Never present graybox geometry or flat unlit shapes as a finished vertical slice when the host has image generation, sprite-processing tools, shaders or licensed asset packs available.
@@ -31,4 +31,4 @@ After importing assets and wiring lighting/shaders, **capture real rendered scre
 - Zero chroma/alpha halos, clipped limbs, stretched sprites or unreadable silhouettes.
 - Clear figure-ground separation and warm-vs-cool focal hierarchy.
 - Visible collision geometry matches platforms, walls and jump clearances.
-- Record creator/license attribution, RGBA8 VRAM budget audit and any discovered fixes in the project lessons log under `docs/`.
+- Record creator/license attribution and estimated base RGBA8 budget in chat or docs/ART_AUDIO.md; when tracking lessons is agreed, log discovered visual/import defects in the project lessons log under `docs/`.

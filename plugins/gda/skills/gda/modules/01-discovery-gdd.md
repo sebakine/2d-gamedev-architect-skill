@@ -25,7 +25,7 @@ Pair the engine choice with an explicit **Visual & Audio Track** (**Artisan Pixe
 ## Step 3 — Scope check, GDD & explicit approval gate
 Score candidate mechanics against weakest device, input count, animation cost, persistence and external dependencies (`0` proven, `1` uncertain, `2` blocked). Defer blocked mechanics and reserve 25% of available hours for integration, visual polish and testing.
 
-Write `docs/GDD.md` (concise, <= 1 page) with these headings:
+Write docs/GDD.md (concise, <= 1 page) with these headings:
 - **Promise** — one sentence naming audience, core verb and tension.
 - **Loop** — input → decision → consequence → readable feedback → retry or advance.
 - **Visual & Audio Direction** — art track, camera mode (fixed vs scrolling), lighting/shader bar, asset source and audio mood.

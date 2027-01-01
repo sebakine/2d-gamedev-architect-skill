@@ -44,6 +44,6 @@ Passing unit tests and static audits is **necessary, never sufficient**. Before 
 2. Capture **real rendered screenshots** from the live engine across opening, combat/core interaction, traversal and win/loss states.
 3. Inspect each capture with `technical-artist` + `shader-vfx-artist` + `level-designer` criteria: confirm zero coder-art placeholders (`ColorRect`/unlit boxes unless explicitly locked as graybox), clean alpha/chroma edges, readable silhouettes and lighting contrast, non-clipped HUD, and reachable platform/wall geometry.
 4. Verify `sound-designer` audio buses, seamless ambience loop, SFX variation and mute readability (`M`), plus reduced-motion mode (`V`) if applicable.
-5. Append every defect found and its verified prevention rule to the project lessons log under `docs/` (LESSONS Markdown file).
+5. When tracking lessons is agreed, append every defect found and its verified prevention rule to the project lessons log under `docs/` (LESSONS Markdown file).
 
 Block release on crashes, lost progress, broken slice paths or unaddressed visual/presentation defects. Record failing task in Blocker or route verified builds to /security.

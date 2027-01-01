@@ -6,20 +6,20 @@
   },
   "metadata": {
     "description": "Official GameDev Architect (GDA) plugin marketplace for 2D and 2.5D game development.",
-    "version": "1.3.5"
+    "version": "1.5.1"
   },
   "plugins": [
     {
       "name": "gda",
       "source": "./plugins/gda",
       "description": "Co-create, architect, review, and test 2D and 2.5D games in Godot 4, Unity, Phaser, KAPLAY, and Bevy.",
-      "version": "1.3.5",
+      "version": "1.5.1",
       "author": {
         "name": "sebakine"
       },
       "homepage": "https://sebakine.github.io/2d-gamedev-architect-skill/",
       "repository": "https://github.com/sebakine/2d-gamedev-architect-skill",
-      "license": "MIT"
+      "license": "Apache-2.0"
     }
   ]
 }

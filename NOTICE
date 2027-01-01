@@ -25,8 +25,9 @@ Licensing history and scope notes:
   (All Rights Reserved · Non-Commercial Showcase: free to download, run, and
   study locally; prohibited from resale or redistribution as templates, starter
   kits, or commercial assets without written permission from sebakine).
-- Releases up to and including v1.3.0, as well as the separate frozen Claude
-  Official Directory snapshot under plugins/gda/ (v1.3.5), remain under the
-  MIT license terms under which they were distributed.
+- Prior releases up to and including v1.3.0, as well as the published MIT Claude
+  Official Directory snapshot (v1.2.3) and repository snapshot (v1.3.5), remain
+  under the MIT license terms under which they were distributed; starting with
+  v1.5.1, plugins/gda/ is licensed under Apache-2.0.
 - Third-party Rust crate license notices bundled with compiled CLI archives
   are retained under licenses/ in each CLI distribution archive.

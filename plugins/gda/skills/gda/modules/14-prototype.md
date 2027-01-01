@@ -12,4 +12,4 @@ Verify four observable transitions before leaving graybox:
 3. Complete win state and complete loss state.
 4. Two consecutive full restarts with identical initial coordinates, timers, counters and active listeners.
 
-Record controls, run/test commands and observed results in `docs/PROTOTYPE.md`. Log any engine quirks discovered in the project lessons log under `docs/`. Report evidence and remaining risk. Keep unresolved work in Blocker and set Next to `/art` or the next testable action.
+Report controls, run/test commands and observed results in chat (writing docs/PROTOTYPE.md when requested) and, when tracking lessons is agreed, log discovered engine quirks in the project lessons log under `docs/`. Report evidence and remaining risk. Keep unresolved work in Blocker and set Next to `/art` or the next testable action.

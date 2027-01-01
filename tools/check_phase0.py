@@ -17,12 +17,28 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 CLAUDE_DIR = ROOT / "plugins/gda"
-CLAUDE_PLUGIN_VERSION = "1.3.5"
-# Frozen snapshot hashes for the Claude Official Directory submission (v1.3.5).
+CLAUDE_PLUGIN_VERSION = "1.5.1"
+# Frozen snapshot hashes for the Claude Official Directory local candidate (v1.5.1, Apache-2.0).
 FROZEN = {
-    "plugins/gda": "0ac4f175d0ebc8a4137bed0bd7262500a1f1efa739cdcd458b2b69a26191b6e6",
-    ".claude-plugin": "2ecd92215ea14cd4cf10e894f1bd3ab41e6e7ed9e1dc9561ae5a5c6bcb5d0177",
+    "plugins/gda": "e56e530fc6eed73f042875b0d0d0286edbada653087fc71974c897d2d232fdf8",
+    ".claude-plugin": "c27768995cba67fa0d0435c18b4091279a55b5f80ec6bad3fe7d6a447c461e19",
 }
+EXPECTED_HOMEPAGE = "https://sebakine.github.io/2d-gamedev-architect-skill/"
+EXPECTED_REPOSITORY = "https://github.com/sebakine/2d-gamedev-architect-skill"
+ALLOWED_ROOT_META_URLS = {EXPECTED_HOMEPAGE, EXPECTED_REPOSITORY}
+NORMALIZED_PLAIN_PATHS = (
+    "docs/REVIEW.md",
+    "docs/PROTOTYPE.md",
+    "docs/BALANCE.md",
+    "docs/BUG.md",
+    "templates/PLAYTEST_TEMPLATE.md",
+    "docs/SAVES.md",
+    "data/runs.csv",
+    "docs/LEVEL.md",
+    "routes.json",
+    "agents/gameplay-engineer.md",
+    "templates/REVIEW_PROTOCOL.md",
+)
 
 POLICY_REGEX_ALL = [
     ("install/download/pkg/agent word", re.compile(
@@ -61,16 +77,26 @@ POLICY_REGEX_NON_ROOT = [
 
 def audit_directory_policy(target: Path = CLAUDE_DIR) -> None:
     violations: list[str] = []
+    url_span_re = re.compile(r"https?://[^\s\"'<>)]+", re.I)
     for path in sorted(target.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in {".md", ".json"}:
+        if not path.is_file():
             continue
         rel = path.relative_to(target).as_posix()
+        is_notice = rel == "NOTICE"
+        if not is_notice and path.suffix.lower() not in {".md", ".json"}:
+            continue
         is_root_meta = rel in {"README.md", ".claude-plugin/plugin.json"}
         for lineno, line in enumerate(path.read_text(encoding="utf8").splitlines(), 1):
+            allowed_spans = (
+                [u.span() for u in url_span_re.finditer(line) if u.group(0) in ALLOWED_ROOT_META_URLS]
+                if is_root_meta
+                else []
+            )
             for label, rx in POLICY_REGEX_ALL:
                 for m in rx.finditer(line):
-                    if is_root_meta and label == "code TLD-like token" and m.group(0).lower() in {"github.io", "github.com"}:
-                        continue
+                    if is_root_meta and label in {"code TLD-like token", "web URL or local IP"}:
+                        if any(s <= m.start() and m.end() <= e for s, e in allowed_spans):
+                            continue
                     violations.append(f"{rel}:{lineno} [{label}] -> {m.group(0)!r}")
             if not is_root_meta:
                 for label, rx in POLICY_REGEX_NON_ROOT:
@@ -78,6 +104,67 @@ def audit_directory_policy(target: Path = CLAUDE_DIR) -> None:
                         violations.append(f"{rel}:{lineno} [{label}] -> {m.group(0)!r}")
     if violations:
         raise ValueError("Claude Directory policy violations found:\n" + "\n".join(violations))
+
+
+def audit_claude_plugin_integrity(root: Path = ROOT) -> None:
+    claude_dir = root / "plugins/gda"
+    check(not (root / ".claude-plugin/plugin.json").exists(), "Orphan root .claude-plugin/plugin.json must not exist")
+    marketplace = json.loads((root / ".claude-plugin/marketplace.json").read_text(encoding="utf8"))
+    plugin_meta = json.loads((claude_dir / ".claude-plugin/plugin.json").read_text(encoding="utf8"))
+    check(marketplace["metadata"]["version"] == CLAUDE_PLUGIN_VERSION, "Marketplace metadata version mismatch")
+    check(marketplace.get("owner", {}).get("url") == EXPECTED_REPOSITORY, "Marketplace owner.url mismatch")
+    check(len(marketplace.get("plugins", [])) == 1, "Marketplace must declare exactly one gda plugin entry")
+    entry = marketplace["plugins"][0]
+    check(entry.get("source") == "./plugins/gda", "Marketplace plugin source mismatch")
+    check(entry.get("name") == plugin_meta.get("name") == "gda", "Plugin name mismatch")
+    check(entry.get("description") == plugin_meta.get("description"), "Marketplace/plugin description mismatch")
+    for name, meta in (("marketplace.json", entry), ("plugins/gda/.claude-plugin/plugin.json", plugin_meta)):
+        check(meta["version"] == CLAUDE_PLUGIN_VERSION, f"{name} version mismatch")
+        check(meta.get("license") == "Apache-2.0", f"{name} license mismatch")
+        check(meta.get("homepage") == EXPECTED_HOMEPAGE, f"{name} unexpected homepage")
+        check(meta.get("repository") == EXPECTED_REPOSITORY, f"{name} unexpected repository")
+    plugin_license = (claude_dir / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+    root_license = (root / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+    check(plugin_license == root_license, "plugins/gda/LICENSE must match verbatim Apache-2.0 root LICENSE")
+    check((claude_dir / "NOTICE").is_file(), "plugins/gda/NOTICE missing")
+    skill_root = claude_dir / "skills/gda"
+    skill_routes = json.loads((skill_root / "routes.json").read_text(encoding="utf8"))
+    root_routes = json.loads((root / "routes.json").read_text(encoding="utf8"))
+    check(set(skill_routes) == set(root_routes) and len(skill_routes) == 29, "Plugin route set mismatch")
+    skill_md = (skill_root / "SKILL.md").read_text(encoding="utf8")
+    for cmd, mod_rel in skill_routes.items():
+        check((skill_root / mod_rel).is_file(), f"Missing plugin module for {cmd}: {mod_rel}")
+        check(re.search(rf"(?<!\S){re.escape(cmd)}(?!\S)", skill_md) is not None, f"Route {cmd} missing from plugins/gda/skills/gda/SKILL.md")
+    root_agents = {p.name for p in (claude_dir / "agents").glob("*.md")}
+    skill_agents = {p.name for p in (skill_root / "agents").glob("*.md")}
+    check(len(root_agents) == 12 and root_agents == skill_agents, "Plugin agent parity mismatch")
+    for agent_name in sorted(root_agents):
+        root_bytes = (claude_dir / "agents" / agent_name).read_bytes().replace(b"\r\n", b"\n")
+        skill_bytes = (skill_root / "agents" / agent_name).read_bytes().replace(b"\r\n", b"\n")
+        check(root_bytes == skill_bytes, f"Agent content drift between root and skill copy: {agent_name}")
+        agent_text = root_bytes.decode("utf8")
+        parts = agent_text.split("---", 2)
+        check(agent_text.startswith("---") and len(parts) == 3, f"Invalid frontmatter in {agent_name}")
+        fm = yaml.safe_load(parts[1])
+        check(isinstance(fm, dict) and fm.get("name") == Path(agent_name).stem and bool(fm.get("description")), f"Malformed agent metadata in {agent_name}")
+    engines = {p.parent.name for p in (skill_root / "engines").glob("*/GUIDE.md")}
+    genres = {p.parent.name for p in (skill_root / "genres").glob("*/GUIDE.md")}
+    templates = {p.name for p in (skill_root / "templates").glob("*.md")}
+    check(len(engines) == 5, f"Expected 5 plugin engines, found {len(engines)}")
+    check(len(genres) == 13 and "boomer-shooter-25d" in genres, f"Expected 13 plugin genres incl. boomer-shooter-25d, found {len(genres)}")
+    check(len(templates) == 7, f"Expected 7 plugin templates, found {len(templates)}")
+    link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+    claude_resolved = claude_dir.resolve()
+    for md_path in sorted(claude_dir.rglob("*.md")):
+        md_text = md_path.read_text(encoding="utf8")
+        for href in link_re.findall(md_text):
+            if href.startswith(("http://", "https://", "#")):
+                continue
+            target = (md_path.parent / href.split("#")[0]).resolve()
+            check(target.exists() and target.is_relative_to(claude_resolved), f"Invalid relative link in {md_path.relative_to(root).as_posix()}: {href}")
+        if md_path.is_relative_to(skill_root):
+            for plain_ref in NORMALIZED_PLAIN_PATHS:
+                check(f"`{plain_ref}`" not in md_text, f"Backticked path {plain_ref} found in {md_path.relative_to(root).as_posix()}")
 
 
 def check(ok, message):
@@ -106,7 +193,8 @@ def check_sources():
     for folder, expected in FROZEN.items():
         check(fingerprint(ROOT, folder) == expected, f"Frozen Claude snapshot changed: {folder}")
     audit_directory_policy()
-    check(CLAUDE_PLUGIN_VERSION == "1.3.5", "Review the Claude version separately")
+    audit_claude_plugin_integrity()
+    check(CLAUDE_PLUGIN_VERSION == "1.5.1", "Review the Claude version separately")
     version = re.search(r'^version = "([^"]+)"', text("Cargo.toml"), re.M)[1]
     check('license = "Apache-2.0"' in text("Cargo.toml"), "Cargo.toml license mismatch")
     check(f'version = "{version}"' in text("pyproject.toml"), "Python version mismatch")

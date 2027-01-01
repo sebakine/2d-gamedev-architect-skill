@@ -142,7 +142,7 @@ def assemble(target_triple: str | None = None) -> dict:
         "current_cli_version": version,
         "candidate_version": version,
         "version_source": "Cargo.toml",
-        "frozen_claude_directory_version": "1.3.5",
+        "frozen_claude_directory_version": "1.5.1",
         "built_on": {
             "system": platform.system(),
             "arch": platform.machine(),

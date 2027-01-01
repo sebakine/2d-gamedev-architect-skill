@@ -5,7 +5,7 @@ Lead role: `qa-engineer`, coordinating a **Cross-Discipline Studio Review** acro
 ## Rules of Independent Evidence
 - Passing automated tests never certifies playability or visual craft on its own.
 - Give fresh reviewers only requirements, changed artifacts, target constraints and **real rendered screenshots/recordings** — exclude author rationale. When isolated reviewer sessions are unavailable, run structured sequential passes per discipline and label the output `self-review`.
-- Record severity, location, reproduction, visual/runtime evidence, proposed test and uncertainty in `docs/REVIEW.md`. Require owner decisions on disputed findings.
+- Present severity, location, reproduction, visual/runtime evidence, proposed test and uncertainty in chat (writing docs/REVIEW.md when requested). Require owner decisions on disputed findings.
 
 ## Cross-Discipline Studio Checklist
 1. **Gameplay & Level**: Fun core loop, fair telegraphs, reachable jumps/walls, negative prerequisite gate, clean double restart.
@@ -13,4 +13,4 @@ Lead role: `qa-engineer`, coordinating a **Cross-Discipline Studio Review** acro
 3. **Audio & Accessibility**: Layered SFX/ambience on buses, pitch variation, mute readability and reduced-motion compliance.
 4. **Architecture & Drift**: Compare design specs against scenes, handlers and explicit `GDA-Requires:` paths directly within the game root (path presence alone does not verify runtime behavior).
 
-Preserve original files during review. Append verified fixes and prevention rules to the project lessons log under `docs/` without erasing initial findings. Report evidence and remaining risk; keep unresolved work in `Blocker` and set `Next` to a testable action.
+Preserve original files during review. When tracking lessons is agreed, append verified fixes and prevention rules to the project lessons log under `docs/` without erasing initial findings. Report evidence and remaining risk; keep unresolved work in `Blocker` and set `Next` to a testable action.

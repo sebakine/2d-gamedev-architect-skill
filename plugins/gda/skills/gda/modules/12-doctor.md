@@ -2,7 +2,7 @@
 
 Role: performance-engineer. Use agents/performance-engineer.md for the review criteria.
 
-Inspect engine root markers and `docs/STATE.md` in read-only mode. Cite marker paths, distinguish missing state from corruption and stop before changing conflicting decisions. A passing metadata check does not prove gameplay correctness. Separate missing tools from defects. Compare symptoms with target budgets. Record reproducible checks and prioritize blockers in docs/DIAGNOSIS.md.
+Inspect engine root markers and `docs/STATE.md` in read-only mode. Cite marker paths, distinguish missing state from corruption and stop before changing conflicting decisions. A passing metadata check does not prove gameplay correctness. Separate missing tools from defects. Compare symptoms with target budgets. Present reproducible checks and prioritized blockers in chat; write docs/DIAGNOSIS.md only when requested.
 
 Report evidence and remaining risk. Keep unresolved work in Blocker and set Next to a testable action.
 

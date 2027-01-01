@@ -2,7 +2,7 @@
 
 Roles: `producer` + `game-designer`. Use the approved GDD under `docs/` for acceptance, cadence, visual/audio direction and capacity budget. Read the project lessons log under `docs/` so known technical traps are budgeted up front.
 
-Write `docs/ROADMAP.md` structured to match the agreed cadence (**jam** daily blocks, **slice** two 7-day sprints, **milestone** multi-week iterations, or **maintenance** targeted patch). Keep work in progress to one active item per owner and split any task larger than half the iteration's usable capacity. Reserve 25% of hours for integration, visual/audio craft and verification.
+Write docs/ROADMAP.md structured to match the agreed cadence (**jam** daily blocks, **slice** two 7-day sprints, **milestone** multi-week iterations, or **maintenance** targeted patch). Keep work in progress to one active item per owner and split any task larger than half the iteration's usable capacity. Reserve 25% of hours for integration, visual/audio craft and verification.
 
 Explicitly separate three milestone gates in the plan so graybox code is never mistaken for a finished game:
 1. **Graybox Mechanics Proof (`/prototype`)**: Decoupled domain contracts + playable loop, win/loss, negative prerequisite gate and clean restarts.
@@ -20,6 +20,6 @@ Example for a 15-hour vertical slice (replace with actual game tests):
 | B2 | Polish | B1 | 2 | Backlog | Feedback respects mute (`M`) and reduced motion (`V`) |
 | B3 | Studio Gate | B2 | 3 | Backlog | Real engine screenshots inspected + strict GDA/QA gates pass on target |
 
-Move tasks `Backlog -> Ready -> Doing -> Verify (build/evidence) -> Done`. Return failed checks to `Doing` and log resolved defects in the project lessons log under `docs/`.
+Move tasks `Backlog -> Ready -> Doing -> Verify (build/evidence) -> Done`. Return failed checks to `Doing` and, when tracking lessons is agreed, log resolved defects in the project lessons log under `docs/`.
 
 Present the complete milestone plan to the user for **explicit approval** before advancing to `/arch` or writing gameplay code. Set `Sprint`, `Task` and `Next` to the first actionable item once approved.
