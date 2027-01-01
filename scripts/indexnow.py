@@ -6,14 +6,16 @@ from pathlib import Path
 import re
 import sys
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+ROOT = Path(__file__).resolve().parents[1]
 HOST = "sebakine.github.io"
 BASE = f"https://{HOST}/2d-gamedev-architect-skill/"
-PUBLIC = Path("dist/public")
+PUBLIC = ROOT / "dist/public"
 MANIFEST = "page-hashes.json"
 BATCH = PUBLIC.parent / "indexnow-batch.json"
+MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 
 
 def local_file(url):
@@ -35,15 +37,20 @@ def changed(old, new):
 def prepare(key):
     urls = (PUBLIC / "sitemap.txt").read_text(encoding="utf8").splitlines()
     hashes = {url: hashlib.sha256((PUBLIC / local_file(url)).read_bytes()).hexdigest() for url in urls}
-    (PUBLIC / MANIFEST).write_text(json.dumps(hashes, sort_keys=True), encoding="utf8")
-    (PUBLIC / f"{key}.txt").write_text(key, encoding="utf8")
     try:
         with urlopen(Request(BASE + MANIFEST, headers={"Cache-Control": "no-cache"}), timeout=12) as res:
-            previous = json.load(res)
+            raw = res.read(MAX_MANIFEST_BYTES + 1)
+            if len(raw) > MAX_MANIFEST_BYTES:
+                raise RuntimeError("Remote page-hashes.json exceeded 2 MiB safety cap")
+            previous = json.loads(raw)
     except HTTPError as exc:
         if exc.code != 404:
             raise
         previous = {}
+    except URLError:
+        previous = {}
+    (PUBLIC / MANIFEST).write_text(json.dumps(hashes, sort_keys=True), encoding="utf8")
+    (PUBLIC / f"{key}.txt").write_text(key, encoding="utf8")
     batch = changed(previous, hashes)
     BATCH.write_text(json.dumps(batch), encoding="utf8")
     print(f"IndexNow: {len(batch)} changed pages")
@@ -62,8 +69,10 @@ def submit(key):
                 if res.read(129) == key.encode():
                     break
         except HTTPError as exc:
-            if exc.code != 404:
+            if exc.code not in (404, 500, 502, 503, 504):
                 raise
+        except URLError:
+            continue
     else:
         raise RuntimeError("IndexNow verification file not available")
     payload = {"host": HOST, "key": key, "keyLocation": location, "urlList": urls}

@@ -25,6 +25,8 @@ drafts/
 docs/stabilization.md
 docs/internal/
 *.private.md
+*.patch
+*.diff
 
 # Editor & OS files
 .vscode/

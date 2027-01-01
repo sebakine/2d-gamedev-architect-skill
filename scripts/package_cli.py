@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import re
 import subprocess
 import zipfile
 from pathlib import Path
@@ -12,8 +13,9 @@ ZIP_EPOCH = (2026, 1, 1, 0, 0, 0)
 
 def write_bytes(archive: zipfile.ZipFile, name: str, data: bytes, mode: int = 0o644) -> None:
     info = zipfile.ZipInfo(name, date_time=ZIP_EPOCH)
+    info.create_system = 3
     info.compress_type = zipfile.ZIP_DEFLATED
-    info.external_attr = mode << 16
+    info.external_attr = (0o100000 | mode) << 16
     archive.writestr(info, data)
 
 
@@ -28,6 +30,8 @@ def main() -> None:
         if line.startswith("host:")
     )
     target = args.target or host
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", target):
+        raise ValueError(f"Invalid target triple: {target!r}")
     exe = "gda.exe" if "windows" in target else "gda"
     binary = (Path("target") / target / "release" / exe) if args.target else (Path("target/release") / exe)
     if not binary.is_file():
@@ -59,12 +63,15 @@ def main() -> None:
             if counts[folder] > 1:
                 folder += "-" + package["version"]
             directory = Path(package["manifest_path"]).parent
-            notices = sorted(directory.glob("LICENSE*")) + sorted(directory.glob("COPYING*"))
+            notices = [
+                p
+                for p in (sorted(directory.glob("LICENSE*")) + sorted(directory.glob("COPYING*")))
+                if p.is_file()
+            ]
             if not notices:
                 raise RuntimeError(package["name"])
             for notice in notices:
-                if notice.is_file():
-                    write_bytes(archive, f"licenses/{folder}/{notice.name}", notice.read_bytes())
+                write_bytes(archive, f"licenses/{folder}/{notice.name}", notice.read_bytes())
 
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     print(f"{digest}  {out.as_posix()}")

@@ -9,7 +9,7 @@
 - `src/adapters/` — **Bevy 0.17 2.5D Presentation, Input, HUD & Audio:**
   - `world3d.rs`: 3D obsidian corridors, floor/ceiling meshes, emissive rune accents, `PointLight` braziers + muzzle-flash pulse, `DistanceFog`, HDR `Camera3d` + `Bloom`, camera bob/trauma, and billboard quads facing the camera.
   - `hud.rs`: Crisp DOOM-style bottom HUD bar (HP pips, Seal diamonds, Dash meter, reticle, control strip, victory/defeat banner) + animated 2D first-person Solar Pulse Cannon viewmodel with bob, recoil, and flash.
-  - `input.rs`: Keyboard/mouse capture (`WASD`, mouse look + `Q/E`/Arrow turn, `LMB`/`Space`/`J` fire, `Shift` dash, `R` reset, `M` mute, `F12` screenshot capture hook).
+  - `input.rs`: Keyboard/mouse capture (`WASD`, mouse look + `Q/E`/Arrow turn, `LMB`/`Space`/`J` fire, `Shift` dash, `R` reset, `M` mute).
   - `audio.rs`: 48 kHz `.wav` playback consuming `SimEvent` messages with mute state.
 
 ## Schedules & Determinism

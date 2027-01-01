@@ -12,7 +12,7 @@
   "repository": "https://github.com/sebakine/2d-gamedev-architect-skill",
   "suggestedPrompts": [
     "Use GDA /pitch to scope a 2-week playable Godot 4 platformer level.",
-    "Use GDA /doctor and /review docs/GDD.md on my existing 2D game.",
+    "Use GDA /doctor to diagnose my existing 2D game before changing code.",
     "Use GDA /arch to decouple input, physics, UI, and audio in my player controller."
   ]
 }

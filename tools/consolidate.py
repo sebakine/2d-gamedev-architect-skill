@@ -18,10 +18,35 @@ PORTABLE = {"gda-skills-standalone.zip"} | {
 
 def contents(path):
     with zipfile.ZipFile(path) as archive:
-        names = archive.namelist()
+        if archive.testzip() is not None:
+            raise ValueError(f"Corrupt archive: {path.name}")
+        infos = archive.infolist()
+        names = [info.filename for info in infos]
         if not names or len(names) != len(set(names)):
             raise ValueError("Empty or duplicate archive entries")
+        for info in infos:
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode == 0o120000:
+                raise ValueError(f"Refusing symlink member in archive: {info.filename}")
+            if (
+                info.filename.startswith(("/", "\\"))
+                or "\\" in info.filename
+                or ".." in Path(info.filename).parts
+                or ":" in info.filename
+            ):
+                raise ValueError(f"Unsafe archive member path: {info.filename}")
         return {name: archive.read(name) for name in names}
+
+
+def candidate_folders(inputs):
+    folders = []
+    for entry in sorted(inputs.glob("gda-candidate-*")):
+        nested = entry / "candidate"
+        if (nested / "candidate-manifest.json").is_file():
+            folders.append(nested)
+        elif (entry / "candidate-manifest.json").is_file():
+            folders.append(entry)
+    return folders
 
 
 def collect(inputs, output, expected_tag=None):
@@ -31,7 +56,7 @@ def collect(inputs, output, expected_tag=None):
     tag = expected_tag if expected_tag is not None else os.environ.get("GITHUB_REF_NAME", "")
     if tag.startswith("v") and tag != f"v{version}":
         raise ValueError(f"Release tag {tag} does not match Cargo.toml version v{version}")
-    for folder in sorted(inputs.glob("gda-candidate-*/candidate")):
+    for folder in candidate_folders(inputs):
         manifest = json.loads((folder / "candidate-manifest.json").read_text(encoding="utf8"))
         target = manifest["built_on"]["rustc_host"]
         if target not in pkg.TARGETS or target in seen or manifest["current_cli_version"] != version:

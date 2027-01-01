@@ -38,18 +38,21 @@ def flag(key, default=None):
 def workspace_path(value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Expected a non-empty path")
-    path = Path(value).resolve()
-    if not path.is_relative_to(Path(os.environ["GITHUB_WORKSPACE"]).resolve()):
+    workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    raw = Path(value)
+    path = (raw if raw.is_absolute() else workspace / raw).resolve()
+    if not path.is_relative_to(workspace):
         raise ValueError("Action paths must stay inside GITHUB_WORKSPACE")
     return path
 
 
 def reviews(value):
+    workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
     if value.startswith("["):
         items = json.loads(value)
     elif "\n" in value:
         items = [s.strip() for s in value.splitlines() if s.strip()]
-    elif Path(value).is_file():
+    elif (workspace / value).is_file():
         items = [value]
     else:
         items = value.split()

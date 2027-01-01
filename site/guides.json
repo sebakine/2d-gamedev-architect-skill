@@ -219,7 +219,7 @@
       "prompt": "Usa GDA /debug en mi escena Phaser 3. Sigue una moneda durante dos reinicios. Distingue colisiones repetidas de oyentes antiguos. Propón una limpieza selectiva y una prueba que conserve la interfaz.",
       "check": "En tres partidas deben aparecer tres emisiones y tres premios. Si se suma bien pero la cifra se duplica, revisa cómo la interfaz muestra el total."
     },
-    "example": "this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {\\n  this.game.events.off(\"coin\", onCoin, this);\\n});"
+    "example": "this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {\n  this.game.events.off(\"coin\", onCoin, this);\n});"
   },
   "kaplay": {
     "name": "KAPLAY",
@@ -249,7 +249,7 @@
       "prompt": "Usa GDA /debug. Localiza los eventos de window y temporizadores que crea mi menú de KAPLAY. Indica cuáles sobreviven al pasar de menú a partida y volver. Libera solo esos recursos.",
       "check": "Ejecuta window.dispatchEvent(new Event(\"resize\")) una vez tras cada transición. Solo debe responder la escena activa. Después cambia el tamaño real de la ventana y comprueba la interfaz."
     },
-    "example": "const onResize = () => layoutHUD();\\nwindow.addEventListener(\"resize\", onResize);\\nk.onSceneLeave(() => window.removeEventListener(\"resize\", onResize));"
+    "example": "const onResize = () => layoutHUD();\nwindow.addEventListener(\"resize\", onResize);\nk.onSceneLeave(() => window.removeEventListener(\"resize\", onResize));"
   },
   "bevy": {
     "name": "Bevy (Rust)",

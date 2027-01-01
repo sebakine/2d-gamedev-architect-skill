@@ -93,6 +93,7 @@ fn matches_phrase(words: &[&str], patterns: &str) -> bool {
 fn fold_diacritics(text: &str) -> String {
     text.to_lowercase()
         .chars()
+        .filter(|c| !('\u{0300}'..='\u{036f}').contains(c))
         .map(|c| match c {
             'á' | 'à' | 'ä' | 'â' => 'a',
             'é' | 'è' | 'ë' | 'ê' => 'e',
@@ -106,7 +107,7 @@ fn fold_diacritics(text: &str) -> String {
 }
 
 // Only remove complete, bounded editing restrictions. Other negations stay intact.
-fn read_only_clause<'a>(words: &'a [&'a str]) -> (&'a [&'a str], bool) {
+fn read_only_clause<'a>(words: &[&'a str]) -> (Vec<&'a str>, bool) {
     // Input has already been folded to lowercase without accents.
     for clause in [
         "sin programar todavia",
@@ -137,14 +138,17 @@ fn read_only_clause<'a>(words: &'a [&'a str]) -> (&'a [&'a str], bool) {
         "without changing files",
     ] {
         let tokens: Vec<_> = clause.split_whitespace().collect();
-        if let Some(task) = words
-            .strip_suffix(&tokens[..])
-            .or_else(|| words.strip_prefix(&tokens[..]))
+        if let Some(pos) = words
+            .windows(tokens.len())
+            .position(|window| window == tokens.as_slice())
         {
-            return (task, true);
+            let mut stripped = Vec::with_capacity(words.len() - tokens.len());
+            stripped.extend_from_slice(&words[..pos]);
+            stripped.extend_from_slice(&words[pos + tokens.len()..]);
+            return (stripped, true);
         }
     }
-    (words, false)
+    (words.to_vec(), false)
 }
 
 pub fn parse(text: &str) -> Result<(&'static str, bool), String> {
@@ -157,7 +161,8 @@ pub fn parse(text: &str) -> Result<(&'static str, bool), String> {
         .split(|c: char| !c.is_alphanumeric())
         .filter(|s| !s.is_empty())
         .collect();
-    let (words, read_only) = read_only_clause(&words);
+    let (words_vec, read_only) = read_only_clause(&words);
+    let words = words_vec.as_slice();
     // Keep negations conservative except for explicit beginner or symptom phrases.
     let words = match words {
         [task @ .., "pero", "no", "se", "por", "donde", "empezar"]
@@ -170,9 +175,10 @@ pub fn parse(text: &str) -> Result<(&'static str, bool), String> {
         ["first", "game"] | ["my", "first", "game"] | ["mi", "primer", "juego"] => {
             return Ok(("/pitch", read_only))
         }
-        ["mi", "personaje", "no", "salta"] | ["my", "character", "cannot", "jump"] => {
-            return Ok(("/debug", read_only))
-        }
+        ["mi", "personaje", "no", "salta"]
+        | ["my", "character", "cannot", "jump"]
+        | ["my", "character", "can", "t", "jump"]
+        | ["my", "character", "cant", "jump"] => return Ok(("/debug", read_only)),
         other => other,
     };
     if words.windows(2).any(|w| w == ["can", "t"])
@@ -210,6 +216,16 @@ pub fn parse(text: &str) -> Result<(&'static str, bool), String> {
         .collect();
     // A HUD can be the subject of a task. Never decide between separate actions.
     let route = match matches.as_slice() {
+        ["/optimize"]
+            if matches_phrase(words, "retro fps")
+                && matches_phrase(words, "quiero un|quiero una|i want a|i want an")
+                && !matches_phrase(
+                    words,
+                    "frame pacing|stuttering|rendimiento|tirones|va lento|runs slowly",
+                ) =>
+        {
+            "/pitch"
+        }
         [only] => *only,
         [] if matches_phrase(words, "quiero un|quiero una|i want a|i want an")
             && genre(text).is_some() =>

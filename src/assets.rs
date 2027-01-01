@@ -17,9 +17,19 @@ struct Profile {
     require_transparency: bool,
     power_of_two: bool,
     multiple_of: u32,
-    detect_fake_transparency: bool,
-    detect_alpha_halo: bool,
+    detect_fake_transparency: Option<bool>,
+    detect_alpha_halo: Option<bool>,
     max_colors: Option<u32>,
+}
+
+impl Profile {
+    fn fake_transparency(&self, heuristics: bool) -> bool {
+        self.detect_fake_transparency.unwrap_or(heuristics)
+    }
+
+    fn alpha_halo(&self, heuristics: bool) -> bool {
+        self.detect_alpha_halo.unwrap_or(heuristics)
+    }
 }
 
 struct Policy {
@@ -102,14 +112,19 @@ impl Policy {
                     v.as_bool().ok_or_else(|| format!("{key} must be boolean"))
                 })
             };
+            let opt_flag = |key: &str| {
+                rule.get(key)
+                    .map(|v| v.as_bool().ok_or_else(|| format!("{key} must be boolean")))
+                    .transpose()
+            };
             profiles.insert(
                 dir.clone(),
                 Profile {
                     require_transparency: flag("require_transparency")?,
                     power_of_two: flag("power_of_two")?,
                     multiple_of: number(rule, "multiple_of", 65536)?.unwrap_or(1) as u32,
-                    detect_fake_transparency: flag("detect_fake_transparency")?,
-                    detect_alpha_halo: flag("detect_alpha_halo")?,
+                    detect_fake_transparency: opt_flag("detect_fake_transparency")?,
+                    detect_alpha_halo: opt_flag("detect_alpha_halo")?,
                     max_colors: number(rule, "max_colors", 65536)?.map(|n| n as u32),
                 },
             );
@@ -178,7 +193,12 @@ fn pixel_rgba8(pixel: &[u8], color: png::ColorType, unit: usize) -> [u8; 4] {
     }
 }
 
-fn decode(path: &Path, limit: u64, profile: Option<&Profile>) -> Result<Image, Failure> {
+fn decode(
+    path: &Path,
+    limit: u64,
+    profile: Option<&Profile>,
+    heuristics: bool,
+) -> Result<Image, Failure> {
     let mut file = File::open(path)?;
     if file.metadata()?.len() > MAX_BYTES {
         return Err(Failure::Limit("PNG input exceeds 256 MiB"));
@@ -197,7 +217,7 @@ fn decode(path: &Path, limit: u64, profile: Option<&Profile>) -> Result<Image, F
     opts.set_skip_ancillary_crc_failures(false);
     let mut decoder = png::Decoder::new_with_options(BufReader::new(file), opts);
     decoder.set_limits(png::Limits {
-        bytes: 16 * 1024 * 1024,
+        bytes: usize::try_from(limit.min(MAX_BYTES)).unwrap_or(64 * 1024 * 1024),
     });
     decoder.set_transformations(png::Transformations::EXPAND);
     let mut reader = decoder.read_info()?;
@@ -215,7 +235,8 @@ fn decode(path: &Path, limit: u64, profile: Option<&Profile>) -> Result<Image, F
         return Err(Failure::Limit("Expanded pixels exceed decode limit"));
     }
     let alpha = |color| matches!(color, png::ColorType::Rgba | png::ColorType::GrayscaleAlpha);
-    let need_raster = profile.is_some_and(|p| p.detect_fake_transparency || p.detect_alpha_halo);
+    let need_raster =
+        profile.is_some_and(|p| p.fake_transparency(heuristics) || p.alpha_halo(heuristics));
     let max_colors = profile.and_then(|p| p.max_colors);
     let mut image = Image {
         width,
@@ -528,8 +549,8 @@ fn detect_alpha_halo(rgba: &[u8], width: u32, height: u32) -> Option<String> {
     if w < 4 || h < 4 {
         return None;
     }
-    let mut boundary_total = 0usize;
-    let mut fringe_hits = 0usize;
+    let mut boundary_total = 0u64;
+    let mut fringe_hits = 0u64;
     for y in 0..h {
         for x in 0..w {
             let px = rgb_at(rgba, w, x, y);
@@ -666,16 +687,15 @@ pub fn scan_assets_with_heuristics(
         return Err("Expected a game directory".into());
     }
     let mut policy = Policy::load(&root)?;
-    let has_profiles = !policy.profiles.is_empty();
-    if heuristics && !has_profiles {
+    if heuristics && !policy.profiles.contains_key(".") {
         policy.profiles.insert(
             ".".to_owned(),
             Profile {
                 require_transparency: false,
                 power_of_two: false,
                 multiple_of: 1,
-                detect_fake_transparency: true,
-                detect_alpha_halo: true,
+                detect_fake_transparency: None,
+                detect_alpha_halo: None,
                 max_colors: None,
             },
         );
@@ -690,7 +710,7 @@ pub fn scan_assets_with_heuristics(
     };
     for (file, path) in &paths {
         let profile = policy.profile(file);
-        let img = match decode(path, policy.decode, profile) {
+        let img = match decode(path, policy.decode, profile, heuristics) {
             Ok(image) => image,
             Err(error) => {
                 match error {
@@ -727,14 +747,14 @@ pub fn scan_assets_with_heuristics(
                     "Profile requires at least one non-opaque pixel",
                 )
             }
-            if p.detect_fake_transparency && !visible_alpha {
+            if p.fake_transparency(heuristics) && !visible_alpha {
                 if let Some(rgba) = img.rgba.as_deref() {
                     if let Some(reason) = detect_fake_transparency(rgba, w, h) {
                         add(5, "warning", file, reason);
                     }
                 }
             }
-            if p.detect_alpha_halo && visible_alpha {
+            if p.alpha_halo(heuristics) && visible_alpha {
                 if let Some(rgba) = img.rgba.as_deref() {
                     if let Some(reason) = detect_alpha_halo(rgba, w, h) {
                         add(6, "warning", file, &reason);

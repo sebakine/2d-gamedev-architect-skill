@@ -24,17 +24,25 @@ def safe_extract(archive_path: Path, dest_dir: Path) -> None:
             mode = (info.external_attr >> 16) & 0o170000
             if mode == 0o120000:
                 raise ValueError(f"Refusing symlink member in archive: {info.filename}")
-            if info.filename.startswith(("/", "\\")) or ".." in Path(info.filename).parts or ":" in info.filename:
+            if (
+                info.filename.startswith(("/", "\\"))
+                or "\\" in info.filename
+                or ".." in Path(info.filename).parts
+                or ":" in info.filename
+            ):
                 raise ValueError(f"Unsafe archive member path: {info.filename}")
             target = (dest_root / info.filename).resolve()
             if not target.is_relative_to(dest_root):
                 raise ValueError(f"Archive path escapes destination: {info.filename}")
-            total += info.file_size
-            if total > MAX_EXTRACT_BYTES:
-                raise ValueError("Archive exceeds extraction safety cap")
             target.parent.mkdir(parents=True, exist_ok=True)
             with z.open(info) as src, target.open("wb") as dst:
-                shutil.copyfileobj(src, dst)
+                while chunk := src.read(65536):
+                    total += len(chunk)
+                    if total > MAX_EXTRACT_BYTES:
+                        dst.close()
+                        target.unlink(missing_ok=True)
+                        raise ValueError("Archive exceeds extraction safety cap")
+                    dst.write(chunk)
 
 
 def probe(cli, revision, slim, agent="codex", working_runtime=False, standalone=None):
@@ -59,8 +67,19 @@ def probe(cli, revision, slim, agent="codex", working_runtime=False, standalone=
             source = ROOT
             slim = True
         else:
+            resolved_rev = subprocess.check_output(
+                ["git", "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}"],
+                cwd=ROOT,
+                text=True,
+                timeout=15,
+            ).strip()
             archive = base / "source.zip"
-            subprocess.run(["git", "archive", "--format=zip", "-o", archive, revision], cwd=ROOT, check=True, timeout=60)
+            subprocess.run(
+                ["git", "archive", "--format=zip", "-o", archive, resolved_rev],
+                cwd=ROOT,
+                check=True,
+                timeout=60,
+            )
             safe_extract(archive, source)
         runtime = ([p.relative_to(source).as_posix() for p in source.rglob("*") if p.is_file()] if standalone
                    else (source / "runtime-files.txt").read_text(encoding="utf8").splitlines())

@@ -39,7 +39,12 @@ fn read_u32_le(slice: &[u8]) -> u32 {
 }
 
 fn inspect_wav(path: &Path) -> Result<WavMetrics, WavError> {
-    let meta = fs::metadata(path).map_err(|e| WavError::Invalid(e.to_string()))?;
+    let meta = fs::symlink_metadata(path).map_err(|e| WavError::Invalid(e.to_string()))?;
+    if walk::is_redirected(path, &meta) || !meta.is_file() {
+        return Err(WavError::Invalid(
+            "Refusing redirected or non-file WAV".into(),
+        ));
+    }
     let bytes = meta.len();
     if bytes > MAX_WAV_BYTES {
         return Err(WavError::Limit("WAV input exceeds 64 MiB safety limit"));
@@ -49,11 +54,14 @@ fn inspect_wav(path: &Path) -> Result<WavMetrics, WavError> {
             "Truncated WAV header (< 44 bytes)".into(),
         ));
     }
-    let mut buf = Vec::with_capacity(bytes as usize);
+    let mut buf = Vec::with_capacity(bytes.min(MIB) as usize);
     File::open(path)
         .and_then(|f| f.take(MAX_WAV_BYTES + 1).read_to_end(&mut buf))
         .map_err(|e| WavError::Invalid(e.to_string()))?;
 
+    if buf.len() as u64 > MAX_WAV_BYTES {
+        return Err(WavError::Limit("WAV input exceeds 64 MiB safety limit"));
+    }
     if buf.len() as u64 != bytes {
         return Err(WavError::Invalid("WAV changed during read".into()));
     }
@@ -150,21 +158,46 @@ fn inspect_wav(path: &Path) -> Result<WavMetrics, WavError> {
     let duration_sec = frames as f64 / f64::from(sample_rate);
     let mut peak = 0.0f64;
     let mut run_len = vec![0usize; usize::from(channels)];
+    let mut run_sign = vec![0i8; usize::from(channels)];
     let mut clipped_runs = 0usize;
 
     for frame in data.chunks_exact(frame_bytes) {
         for (ch, sample_bytes) in frame.chunks_exact(bytes_per_sample).enumerate() {
-            let amp = match (format_tag, bits_per_sample) {
-                (1, 8) => ((f64::from(sample_bytes[0]) - 128.0) / 128.0).abs(),
+            let (amp, clip_sign) = match (format_tag, bits_per_sample) {
+                (1, 8) => {
+                    let v = sample_bytes[0];
+                    let sign = if v == 255 {
+                        1
+                    } else if v == 0 {
+                        -1
+                    } else {
+                        0
+                    };
+                    (((f64::from(v) - 128.0) / 128.0).abs(), sign)
+                }
                 (1, 16) => {
                     let s = i16::from_le_bytes([sample_bytes[0], sample_bytes[1]]);
-                    (f64::from(s) / 32768.0).abs()
+                    let sign = if s == i16::MAX {
+                        1
+                    } else if s == i16::MIN {
+                        -1
+                    } else {
+                        0
+                    };
+                    ((f64::from(s) / 32768.0).abs(), sign)
                 }
                 (1, 24) => {
                     let raw = (i32::from(sample_bytes[0]))
                         | (i32::from(sample_bytes[1]) << 8)
                         | (i32::from(sample_bytes[2] as i8) << 16);
-                    (f64::from(raw) / 8_388_608.0).abs()
+                    let sign = if raw >= 8_388_607 {
+                        1
+                    } else if raw <= -8_388_607 {
+                        -1
+                    } else {
+                        0
+                    };
+                    ((f64::from(raw) / 8_388_608.0).abs(), sign)
                 }
                 (1, 32) => {
                     let s = i32::from_le_bytes([
@@ -173,7 +206,14 @@ fn inspect_wav(path: &Path) -> Result<WavMetrics, WavError> {
                         sample_bytes[2],
                         sample_bytes[3],
                     ]);
-                    (f64::from(s) / 2_147_483_648.0).abs()
+                    let sign = if s == i32::MAX {
+                        1
+                    } else if s <= i32::MIN + 1 {
+                        -1
+                    } else {
+                        0
+                    };
+                    ((f64::from(s) / 2_147_483_648.0).abs(), sign)
                 }
                 (3, 32) => {
                     let s = f32::from_le_bytes([
@@ -183,7 +223,14 @@ fn inspect_wav(path: &Path) -> Result<WavMetrics, WavError> {
                         sample_bytes[3],
                     ]);
                     if s.is_finite() {
-                        f64::from(s.abs())
+                        let sign = if s >= 1.0 {
+                            1
+                        } else if s <= -1.0 {
+                            -1
+                        } else {
+                            0
+                        };
+                        (f64::from(s.abs()), sign)
                     } else {
                         return Err(WavError::Invalid("Non-finite WAV sample".into()));
                     }
@@ -200,28 +247,36 @@ fn inspect_wav(path: &Path) -> Result<WavMetrics, WavError> {
                         sample_bytes[7],
                     ]);
                     if s.is_finite() {
-                        s.abs()
+                        let sign = if s >= 1.0 {
+                            1
+                        } else if s <= -1.0 {
+                            -1
+                        } else {
+                            0
+                        };
+                        (s.abs(), sign)
                     } else {
                         return Err(WavError::Invalid("Non-finite WAV sample".into()));
                     }
                 }
-                _ => 0.0,
+                _ => (0.0, 0),
             };
 
             if amp > peak {
                 peak = amp;
             }
-            let at_clip_rail = if (format_tag, bits_per_sample) == (1, 8) {
-                sample_bytes[0] == 0 || sample_bytes[0] == 255
-            } else {
-                amp >= 0.999
-            };
-            if at_clip_rail {
-                run_len[ch] += 1;
+            if clip_sign != 0 {
+                if run_sign[ch] == clip_sign {
+                    run_len[ch] += 1;
+                } else {
+                    run_sign[ch] = clip_sign;
+                    run_len[ch] = 1;
+                }
                 if run_len[ch] == CLIP_RUN_THRESHOLD {
                     clipped_runs += 1;
                 }
             } else {
+                run_sign[ch] = 0;
                 run_len[ch] = 0;
             }
         }

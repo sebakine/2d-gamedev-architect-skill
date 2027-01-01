@@ -18,7 +18,7 @@ ROLES = {
     "game-designer": ("/pitch", "scope a game idea and its core loop"),
     "producer": ("/plan", "plan the next playable milestone"),
     "gameplay-engineer": ("/arch", "review gameplay components and physics"),
-    "technical-artist": ("/art", "define sprites, import and audio settings"),
+    "technical-artist": ("/art", "define sprites, palettes, import, and visual readability settings"),
     "level-designer": ("/level", "design a playable level and retry flow"),
     "narrative-designer": ("/narrative", "design dialogue and quest data"),
     "qa-engineer": ("/qa", "plan regression checks and record evidence"),
@@ -75,10 +75,11 @@ def write_deterministic_zip(source_dir: Path, archive_path: Path) -> None:
         for path in files:
             rel = path.relative_to(source_dir).as_posix()
             info = zipfile.ZipInfo(rel, date_time=ZIP_EPOCH)
+            info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
+            info.external_attr = (0o100000 | 0o644) << 16
             data = path.read_bytes()
-            if path.suffix.lower() in {".md", ".json", ".svg", ".txt"} or path.name in {"LICENSE", "NOTICE"}:
+            if path.suffix.lower() in {".md", ".json", ".svg", ".txt", ".py"} or path.name in {"LICENSE", "NOTICE"}:
                 data = data.replace(b"\r\n", b"\n")
             archive.writestr(info, data)
 
@@ -103,7 +104,7 @@ def build(host: str, target: Path) -> None:
         metadata["displayName"] = "GDA — GameDev Architect"
         metadata["suggestedPrompts"] = [
             "Use GDA /pitch to scope a 2-week playable Godot 4 platformer level.",
-            "Use GDA /doctor and /review docs/GDD.md on my existing 2D game.",
+            "Use GDA /doctor to diagnose my existing 2D game before changing code.",
             "Use GDA /arch to decouple input, physics, UI, and audio in my player controller.",
         ]
     path = target / manifest

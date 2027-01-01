@@ -10,7 +10,12 @@ from site_guides import directory, write_guides
 
 base = Path(__file__).resolve().parents[1]
 out = base / 'dist/public'
-out.mkdir(parents=True, exist_ok=True)
+# Never follow a redirected output directory when pruning generated files.
+if out.resolve() != base / 'dist/public':
+    raise ValueError('Unexpected site output path')
+if out.exists():
+    shutil.rmtree(out)
+out.mkdir(parents=True)
 # One installable skill from main, independent of the tagged specialist bundle.
 skill = '2d-gamedev-architect-skill'
 archive = out / f'{skill}.zip'
@@ -22,21 +27,20 @@ with zipfile.ZipFile(archive, 'w') as bundle:
         info = zipfile.ZipInfo(f'{skill}/{entry}')
         info.create_system = 3
         info.external_attr = 0o100644 << 16
-        bundle.writestr(info, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+        bundle.writestr(info, source.read_bytes().replace(b'\r\n', b'\n'), compress_type=zipfile.ZIP_DEFLATED)
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 archive.with_suffix('.zip.sha256').write_bytes(f'{digest}  {archive.name}\n'.encode('ascii'))
 
-for name in ('style.css', 'site.js'):
+for name in ('style.css', 'site.js', 'night.js'):
     shutil.copy2(base / 'site' / name, out / name)
 for item in (
     'routes.json',
     'assets/branding/gda.svg',
-    'assets/branding/hero-studio.jpg',
+    *(f'assets/atlas/{art}.webp' for art in ('roofbg', 'roof2bg', 'rig', 'nap')),
+    *(f'assets/atlas/{art}{suffix}.webp' for art in ('roof', 'spire', 'alpine', 'abyss') for suffix in ('', '2')),
     'assets/showcase/aether-sanctum.png',
     'assets/showcase/entrance.png',
-    'assets/showcase/portal.png',
     'assets/showcase/solaris-breach.png',
-    'assets/showcase/solaris-portal.png',
 ):
     (out / item).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(base / item, out / item)
@@ -51,14 +55,14 @@ labels = {
 }
 order = '/pitch /plan /art /arch /juice /narrative /ui /qa /security /start /resume /doctor /review /prototype /level /balance /optimize /debug /playtest /refactor /save /export /release /review-loop /drift /resolve /audit /bootstrap /lite'.split()
 download = f'{repo}/releases/download/v{version}/gda-skills-standalone.zip'
-image = url + 'assets/branding/hero-studio.jpg'
+image = url + 'assets/atlas/roof.webp'
 
 
 def build_page(lang: str, filename: str) -> None:
     es = lang == 'es'
     translations = dict(zip(order, labels[lang].split('|'), strict=True))
     page = re.sub(r'\{\{([^|{}]+)\|([^{}]+)\}\}', lambda m: m[2 if es else 1], template)
-    page = page.replace('@repo', repo).replace('@zip', download)
+    page = page.replace('@version', version).replace('@repo', repo).replace('@zip', download)
     page = page.replace('@guides', directory(lang))
     if es:
         page = page.replace('lang="en"', 'lang="es"').replace('#readme', '/blob/main/README.es.md')
@@ -100,9 +104,9 @@ def build_page(lang: str, filename: str) -> None:
 <meta property="og:type" content="website">
 <meta property="og:locale" content="{'es_ES' if es else 'en_US'}">
 <meta property="og:image" content="{image}">
-<meta property="og:image:width" content="1408">
-<meta property="og:image:height" content="768">
-<meta property="og:image:alt" content="{'Estudio de videojuegos al anochecer en pixel art' if es else 'Pixel art game studio at dusk'}">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:image:alt" content="{'Brasa y Lumen en el observatorio' if es else 'Brasa and Lumen at the observatory'}">
 <meta property="og:site_name" content="2D GameDev Architect (GDA)">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{description}">

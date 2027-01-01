@@ -40,12 +40,16 @@
 
 <main id="main">
 <header class="hero">
-<img class="hero-art" src="assets/branding/hero-studio.jpg" width="1408" height="768" fetchpriority="high" decoding="async" alt="{{Pixel-art twilight rooftop game studio with an indie developer at dual monitors, a glowing teal AI companion drone, hanging amber lanterns and a ginger cat on a chimney|Ilustración pixel-art de un estudio de videojuegos nocturno en tejados con un desarrollador frente a dos monitores, un dron compañero de inteligencia artificial color menta, farolillos cálidos y un gato sobre una chimenea}}">
+<div class="vista">
+<img class="hero-art" src="assets/atlas/roof.webp" width="1920" height="1080" fetchpriority="high" alt="{{Brasa, an orange tabby with a compass, and Lumen, a little drone on an observatory rooftop|Brasa, un gato naranja con brújula, y Lumen, un pequeño dron en la azotea del observatorio}}">
+<canvas class="sky" width="1672" height="941" aria-hidden="true"></canvas>
+</div>
+<button id="motion" class="motion-toggle" type="button" hidden data-start="{{▶ Play effects|▶ Animar}}" data-stop="{{⏸ Pause effects|⏸ Pausar}}"></button>
 <div class="hero-scrim" aria-hidden="true"></div>
 <div class="wrap hero-inner">
-<span class="pill"><i></i> {{Open-source AI skill by sebakine|Skill de IA de código abierto por sebakine}}</span>
+<span class="pill"><i></i> {{GDA  /  Open source  ·  2D + 2.5D|GDA  /  Código abierto  ·  2D + 2.5D}}</span>
 <h1>2D GameDev Architect <em>(GDA)</em></h1>
-<p class="hero-sub">{{Turn a game idea into a playable prototype with your AI coding agent. Find bugs in code, sprites and sound with GDA’s offline Rust tools.|Convierte tu idea en un prototipo jugable con tu asistente de IA. Detecta errores en código, sprites y audio con las herramientas locales de GDA en Rust.}}</p>
+<p class="hero-sub">{{Plan a game with your AI assistant, build the first playable level and test what happens when a player tries the unexpected.|Diseña un juego con tu asistente de IA, crea el primer nivel jugable y prueba qué pasa cuando alguien hace lo inesperado.}}</p>
 
 <div class="install-bar" role="region" aria-label="{{Quick install command|Comando de instalación rápida}}">
 <span class="prompt" aria-hidden="true">$</span>
@@ -56,9 +60,12 @@
 <div class="hero-actions">
 <a class="primary" href="@zip">{{Download Standalone ZIP|Descargar ZIP independiente}} ↓</a>
 <a class="ghost" href="https://claude.ai/customize/plugins/id/3b3d677e-1a5e-47b3-9bcd-b6aff29e142c%40anthropic-plugin-directory?via=directory">{{Claude Official Directory|Directorio Oficial de Claude}} ↗</a>
-<a class="coffee" href="https://ko-fi.com/sebakinedev" rel="noopener noreferrer"><span>Ko-fi</span>{{Support GDA|Apoya GDA}}</a>
+
 </div>
 
+
+</div>
+</header>
 <div class="agents-row" aria-label="{{Supported AI coding agents|Asistentes de IA compatibles}}">
 <span class="agents-label">{{Works with|Compatible con}}</span>
 <ul class="agent-chips">
@@ -70,8 +77,6 @@
 <li class="brand-gemini"><svg class="brand-icon" width="15" height="15" aria-hidden="true"><use href="#logo-gemini"/></svg><span>Gemini CLI</span></li>
 </ul>
 </div>
-</div>
-</header>
 
 <div class="band">
 <div class="wrap engines">
@@ -82,6 +87,65 @@
 <a class="engine-item brand-kaplay" href="@repo/blob/main/engines/kaplay/GUIDE.md"><svg class="engine-icon" width="20" height="20" aria-hidden="true"><use href="#logo-kaplay"/></svg>KAPLAY</a>
 <a class="engine-item brand-bevy" href="@repo/blob/main/engines/bevy/GUIDE.md"><svg class="engine-icon" width="20" height="20" aria-hidden="true"><use href="#logo-bevy"/></svg>Bevy <b>/ Rust</b></a>
 </div>
+</div>
+
+<div class="wrap block" id="atlas">
+<span class="eyebrow">{{Art direction|Dirección artística}} / 01 — 03</span>
+<h2>{{Pick a game and make it yours|Elige un juego y hazlo tuyo}}</h2>
+<p>{{Choose a scene, adjust the rules and copy a prompt for your AI assistant. These are AI concepts. See the|Elige una escena, ajusta las reglas y copia un prompt para tu asistente. Son conceptos ilustrados con IA. Consulta las}} <a href="#showcase">{{actual game captures|capturas reales}}</a>.</p>
+<div class="formats" hidden><button type="button" aria-pressed="true">16:9 · {{Desktop|Escritorio}}</button><button type="button" aria-pressed="false">9:16 · {{Mobile|Móvil}}</button></div>
+<div class="collection">
+<article><a class="plate" href="assets/atlas/spire.webp"><img width="1920" height="1080" loading="lazy" src="assets/atlas/spire.webp" alt="Bellfall · Godot 4"></a>
+<h3>Bellfall <small>Godot 4</small></h3><p>{{Hit the moth for 48 damage. Can you tell how much health it has left?|Golpeas a la polilla por 48 puntos. ¿Distingues cuánta vida le queda?}}</p>
+<a class="portrait" href="assets/atlas/spire2.webp">{{Open portrait|Ver vertical}} ↗</a>
+<details class="idea"><summary>{{Starter prompt|Prompt inicial}}</summary>
+<p>{{Use GDA /pitch.|Usa GDA /pitch.}} Godot 4. <span class="loop">{{Design a 2D platformer in a flooded bell tower. Jump across a gap and hit a clockwork moth when its core lights up. Show damage and remaining health.|Diseña un juego de plataformas 2D en un campanario inundado. Salta el abismo y golpea a la polilla mecánica cuando se ilumine su núcleo. Muestra el daño y la vida restante.}}</span> <span class="check">{{Check that a hit against the closed shield deals no damage.|Comprueba que golpear el escudo cerrado no cause daño.}}</span> {{Give me a short brief before writing code.|Dame un resumen breve antes de programar.}}</p>
+</details>
+<button class="design" type="button" hidden aria-haspopup="dialog" aria-controls="builder" data-name="Bellfall" data-example="{{What if ringing the bell briefly stopped time?|¿Y si tocar la campana detuviera el tiempo unos segundos?}}">{{Customize prompt|Personalizar prompt}} <span class="sr-only">Bellfall</span> ↗</button></article>
+<article><a class="plate" href="assets/atlas/alpine.webp"><img width="1920" height="1080" loading="lazy" src="assets/atlas/alpine.webp" alt="Alpine Relay · Unity"></a>
+<h3>Alpine Relay <small>Unity</small></h3><p>{{You’re second at 108 km/h. Find the leader before the next turn.|Vas segundo a 108 km/h. Ubica al líder antes de la próxima curva.}}</p>
+<a class="portrait" href="assets/atlas/alpine2.webp">{{Open portrait|Ver vertical}} ↗</a>
+<details class="idea"><summary>{{Starter prompt|Prompt inicial}}</summary>
+<p>{{Use GDA /pitch.|Usa GDA /pitch.}} Unity. <span class="loop">{{Design a 2.5D arcade race. Brake before a hairpin, drift past one rival and cross the finish arch. Show speed, position and the next gate.|Diseña una carrera arcade 2.5D. Frena antes de la curva, adelanta a un rival derrapando y cruza el arco de meta. Muestra velocidad, posición y el próximo control.}}</span> <span class="check">{{Check that skipping a gate prevents a lap from counting.|Comprueba que saltarse un control invalide la vuelta.}}</span> {{Give me a short brief before writing code.|Dame un resumen breve antes de programar.}}</p>
+</details>
+<button class="design" type="button" hidden aria-haspopup="dialog" aria-controls="builder" data-name="Alpine Relay" data-example="{{What if a clean drift charged a boost?|¿Y si derrapar sin chocar recargara el turbo?}}">{{Customize prompt|Personalizar prompt}} <span class="sr-only">Alpine Relay</span> ↗</button></article>
+<article><a class="plate" href="assets/atlas/abyss.webp"><img width="1920" height="1080" loading="lazy" src="assets/atlas/abyss.webp" alt="Below the Tide · Phaser"></a>
+<h3>Below the Tide <small>Phaser</small></h3><p>{{At 124.6 m, check your oxygen before following the sonar signal.|A 124,6 m, revisa el oxígeno antes de seguir la señal del sonar.}}</p>
+<a class="portrait" href="assets/atlas/abyss2.webp">{{Open portrait|Ver vertical}} ↗</a>
+<details class="idea"><summary>{{Starter prompt|Prompt inicial}}</summary>
+<p>{{Use GDA /pitch.|Usa GDA /pitch.}} Phaser. <span class="loop">{{Design a 2D dive. Ping the sonar to find a sunken statue and return to the surface before oxygen runs out. Show depth, oxygen and a visible echo.|Diseña una inmersión 2D. Usa el sonar para localizar una estatua hundida y vuelve a la superficie antes de agotar el oxígeno. Muestra profundidad, oxígeno y un eco visible.}}</span> <span class="check">{{Check that running out of oxygen triggers one rescue and resets the tank on retry.|Comprueba que al agotarse el oxígeno haya un solo rescate y que el tanque se llene al reintentar.}}</span> {{Give me a short brief before writing code.|Dame un resumen breve antes de programar.}}</p>
+</details>
+<button class="design" type="button" hidden aria-haspopup="dialog" aria-controls="builder" data-name="Below the Tide" data-example="{{What if each sonar ping cost oxygen?|¿Y si cada pulso del sonar consumiera oxígeno?}}">{{Customize prompt|Personalizar prompt}} <span class="sr-only">Below the Tide</span> ↗</button></article>
+</div>
+<dialog id="builder" aria-labelledby="game-title">
+<button class="dismiss" type="button" autofocus aria-label="{{Close|Cerrar}}">×</button>
+<div class="workbench">
+<div class="brief">
+<img width="1920" height="1080" loading="lazy" src="assets/atlas/spire.webp" alt="">
+<span class="eyebrow">{{Game mechanics|Mecánicas de juego}}</span>
+<h2 id="game-title"></h2>
+<p class="concept"></p>
+<p class="proof"></p>
+</div>
+<div class="options">
+<h3>{{Your version|Tu versión}}</h3>
+<div class="choices">
+<label>{{Engine|Motor}}<select id="engine-choice"><option>Godot 4</option><option>Unity</option><option>Phaser</option><option>KAPLAY</option><option>Bevy (Rust)</option><option value="auto">{{Help me choose|Ayúdame a elegir}}</option></select></label>
+<label>{{Play on|Plataforma}}<select id="device-choice"><option value="desktop">{{Desktop|Escritorio}} · 16:9</option><option value="mobile">{{Mobile|Móvil}} · 9:16</option></select></label>
+</div>
+<label>{{Start with|Empezar con}}<select id="goal-choice">
+<option value="idea">{{A short game brief|Un resumen del juego}}</option>
+<option value="plan">{{A four-hour plan|Un plan de cuatro horas}}</option>
+<option value="build">{{A playable prototype|Un prototipo jugable}}</option>
+</select></label>
+<label>{{Your twist (optional)|Tu toque personal (opcional)}}<textarea id="twist" rows="2" maxlength="240"></textarea></label>
+<div class="prompt-head"><span class="eyebrow">{{Your prompt|Tu prompt}}</span><button type="button" class="copy-gold" id="copy-game" command="--copy" commandfor="game-prompt">{{Copy prompt|Copiar prompt}}</button></div>
+<p id="game-prompt" dir="auto"></p>
+<small role="status">{{Paste it into your assistant with GDA installed.|Pégalo en tu asistente con GDA instalado.}}</small>
+<form method="dialog"><button class="return">{{Back to gallery|Volver a la galería}}</button></form>
+</div>
+</div>
+</dialog>
 </div>
 
 <div class="wrap block" id="guides">
@@ -95,7 +159,7 @@
 <span class="eyebrow">01 / {{What GDA does well|Qué hace bien GDA}}</span>
 <h2>{{How GDA helps you build a 2D or 2.5D game|Cómo te ayuda GDA a crear un videojuego 2D o 2.5D}}</h2>
 <p>{{Starting from an idea? Follow the <a href="#install">installation guide</a> and try <a href="#routes">/pitch</a>. If you already have a project, start with <a href="@repo/blob/main/docs/cli.md">the Rust CLI checks</a>.|¿Tienes una idea? Sigue la <a href="#install">guía de instalación</a> y prueba <a href="#routes">/pitch</a>. Si ya tienes un proyecto, empieza por las <a href="@repo/blob/main/docs/cli.md">pruebas de la CLI de Rust</a>.}}</p>
-<p class="block-lead">{{Most AI coding agents dump one giant script, forget decisions between chats and ship flat placeholder boxes. GDA equips your AI assistant with disciplined game-studio engineering — and evolves continuously through real A/B benchmarks.|Casi todos los agentes de inteligencia artificial generan un archivo gigante, olvidan decisiones entre chats y entregan rectángulos planos. GDA equipa a tu asistente con ingeniería real de estudio y se optimiza de forma constante con pruebas A/B reales.}}</p>
+<p class="block-lead">{{Try a small change first. Keep the jump height, adjust the descent and compare both versions in the same room. Ask GDA what it measured and what still needs a player.|Prueba un cambio pequeño. Conserva la altura del salto, ajusta la caída y compara ambas versiones en la misma sala. Pide a GDA que separe lo que midió de lo que aún debe probar una persona.}}</p>
 <div class="pillars">
 <article class="card">
 <span class="tag">{{Beginners &amp; Solo Devs|Principiantes y Solo Devs}}</span>
@@ -141,8 +205,8 @@
 <div class="wrap chapter" id="install">
 <div><span class="eyebrow">03 / {{Setup|Instalación}}</span>
 <h2>{{Start in your game folder|Empieza en tu proyecto}}</h2>
-<p>{{Install with one command via skills.sh, add the official Claude Directory plugin, or extract all 13 folders from the standalone ZIP into your agent's skills path. Open a fresh session and describe your game.|Instala con un comando vía skills.sh, añade el plugin desde el Directorio Oficial de Claude o extrae las 13 carpetas del ZIP en la ruta de tu asistente. Abre una sesión nueva y describe tu juego.}}</p>
-<p><a class="link" href="2d-gamedev-architect-skill.zip">{{Compact ZIP|ZIP compacto}}</a> · <a class="link" href="2d-gamedev-architect-skill.zip.sha256">SHA-256</a><br>{{One skill with bundled roles from main. Choose this or the full bundle.|Una skill con roles integrados desde main. Elige esta opción o el paquete completo.}}</p>
+<p>{{Install with one command via skills.sh, add the official Claude Directory plugin, or extract all 13 folders from the standalone ZIP into your agent's skills path. Open a fresh session and describe your game.|Instala con un comando vía skills.sh, añade el plugin desde el Directorio Oficial de Claude o extrae las 13 carpetas del ZIP independiente en la ruta de tu asistente. Abre una sesión nueva y describe tu juego.}}</p>
+<p><a class="link" href="2d-gamedev-architect-skill.zip">{{Compact ZIP|ZIP compacto}}</a> · <a class="link" href="2d-gamedev-architect-skill.zip.sha256">SHA-256</a><br>{{For a lightweight install, extract just this ZIP. It includes the skill and roles without gallery or showcase files. The GitHub command can copy those extras.|Para una instalación ligera, extrae solo este ZIP. Incluye la skill y sus roles sin galería ni proyectos de muestra. El comando de GitHub puede copiar esos archivos adicionales.}}</p>
 <a class="link" href="https://claude.ai/customize/plugins/id/3b3d677e-1a5e-47b3-9bcd-b6aff29e142c%40anthropic-plugin-directory?via=directory">{{Claude Official Directory|Directorio Oficial de Claude}} ↗</a> · <a class="link" href="@repo/blob/main/docs/installation.md">{{CLI, Python and skills.sh options|Alternativas con CLI, Python y skills.sh}} ↗</a>
 </div>
 <div>
@@ -154,7 +218,7 @@
 <tr><td><span class="agent-cell brand-windsurf"><svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="#logo-windsurf"/></svg>Windsurf</span></td><td><code>.windsurf/skills/</code></td></tr>
 <tr><td><span class="agent-cell brand-gemini"><svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="#logo-gemini"/></svg>Gemini CLI</span></td><td><code>.gemini/skills/</code></td></tr>
 </tbody></table>
-<p class="hint">{{Codex and Antigravity share one copy. Check for gda/SKILL.md directly inside the destination.|Codex y Antigravity comparten una copia. Debes ver gda/SKILL.md dentro de la carpeta indicada.}}</p>
+<p class="hint">{{Codex and Antigravity share one copy. Check the destination for <code>2d-gamedev-architect-skill/SKILL.md</code> (compact ZIP) or <code>gda/SKILL.md</code> (standalone bundle).|Codex y Antigravity comparten una copia. Busca en el destino <code>2d-gamedev-architect-skill/SKILL.md</code> (ZIP compacto) o <code>gda/SKILL.md</code> (paquete independiente).}}</p>
 </div></div>
 
 <div class="wrap chapter" id="review">
@@ -167,14 +231,14 @@
 
 <div class="wrap chapter" id="diagnostics"><div><span class="eyebrow">05 / Rust CLI + MCP</span>
 <h2>{{Audit your build offline|Audita tu juego en local}}</h2>
-<p>{{The optional Rust CLI (`#![forbid(unsafe_code)]`, 0 shell spawns) checks project state, dependencies, 12 engine-specific AI-slop rules, PNG textures, WAV audio and frame pacing. The workspace-confined MCP server offers 9 tools, 70 resources and 29 prompts.|El CLI opcional en Rust (`#![forbid(unsafe_code)]`, 0 llamadas a shell) revisa el estado del proyecto, dependencias, 12 reglas anti-basura de IA por motor, texturas PNG, audio WAV y fluidez por fotograma. El servidor MCP confinado al workspace ofrece 9 herramientas, 70 recursos y 29 prompts.}}</p>
-<a class="link" href="@repo/releases/tag/v1.5.0">{{Get the CLI (v1.5.0)|Descargar el CLI (v1.5.0)}} ↗</a> · <a class="link" href="@repo/blob/main/docs/cli.md">{{Command guide|Guía de comandos}} ↗</a></div>
+<p>{{The optional Rust CLI (<code>#![forbid(unsafe_code)]</code>, 0 shell spawns) checks project state, dependencies, 12 engine-specific AI-slop rules, PNG textures, WAV audio and frame pacing. The workspace-confined MCP server offers 9 tools, 70 resources and 29 prompts.|El CLI opcional en Rust (<code>#![forbid(unsafe_code)]</code>, 0 llamadas a shell) revisa el estado del proyecto, dependencias, 12 reglas anti-basura de IA por motor, texturas PNG, audio WAV y fluidez por fotograma. El servidor MCP confinado al workspace ofrece 9 herramientas, 70 recursos y 29 prompts.}}</p>
+<a class="link" href="@repo/releases/tag/v@version">{{Get the CLI (v@version)|Descargar el CLI (v@version)}} ↗</a> · <a class="link" href="@repo/blob/main/docs/cli.md">{{Command guide|Guía de comandos}} ↗</a></div>
 <div><div class="snippet"><div class="bar">{{Run from the game root|Ejecuta desde la raíz del juego}}<button type="button" command="--copy" commandfor="snippet-cli" hidden>{{Copy|Copiar}}</button></div><pre id="snippet-cli">gda doctor . --full
 gda analyze . --strict
 gda slop . --strict
 gda assets . --heuristics
 gda audio . --strict</pre></div>
-<p class="hint">{{v1.5.0 · Unified `--full` / `--rescue` triage, 9 MCP tools, Apple Silicon &amp; Windsurf support, Apache-2.0 core.|v1.5.0 · Diagnóstico unificado `--full` / `--rescue`, 9 herramientas MCP, soporte Apple Silicon y Windsurf, core Apache-2.0.}}</p></div></div>
+<p class="hint">{{v@version · Unified <code>--full</code> / <code>--rescue</code> triage, 9 MCP tools, Apple Silicon &amp; Windsurf support, Apache-2.0 core.|v@version · Diagnóstico unificado <code>--full</code> / <code>--rescue</code>, 9 herramientas MCP, soporte Apple Silicon y Windsurf, core Apache-2.0.}}</p></div></div>
 
 <div class="wrap library" id="routes"><span class="eyebrow">06 / {{Skill library|Biblioteca de rutas}}</span>
 <h2>{{Explore 29 single-phase routes|Explora las 29 rutas de una fase}}</h2>
@@ -191,6 +255,12 @@ gda audio . --strict</pre></div>
 <details><summary>{{What has been tested?|¿Qué se ha probado?}}</summary><p>{{Godot 4.7.2 (Aether Sanctum) passed five headless suites cleanly with zero shutdown leaks. Bevy 0.17.3 Rust (Solaris Breach 2.5D) compiled, passed 5/5 headless ECS tests, rendered real Vulkan captures, and passed strict analyze/slop/assets/audio gates. Phaser and KAPLAY passed isolated scene lifecycle checks in Chrome. Unity Editor runtime and physical mobile hardware remain unverified here.|Godot 4.7.2 (Aether Sanctum) pasó cinco pruebas sin ventana sin fugas al cerrar. Bevy 0.17.3 Rust (Solaris Breach 2.5D) compiló, pasó 5/5 pruebas ECS sin ventana, generó capturas Vulkan reales y pasó analyze/slop/assets/audio estrictos. Phaser y KAPLAY pasaron pruebas aisladas de ciclo de escena en Chrome. La ejecución en Unity Editor y teléfonos físicos sigue pendiente aquí.}} <a class="link" href="@repo/blob/main/docs/VERSION-SUPPORT.md">{{Evidence|Evidencia}} ↗</a> · <a class="link" href="@repo/blob/main/docs/evaluation.md">{{Benchmarks|Benchmarks}} ↗</a></p></details>
 <details><summary>{{Can I suggest a change or contribute?|¿Puedo proponer mejoras o contribuir?}}</summary><p>{{GDA is actively developed and improved with the community.|GDA se desarrolla y mejora continuamente junto a la comunidad.}} <a class="link" href="@repo/issues/new/choose">{{Report an issue|Reporta un problema}}</a> {{or|o}} <a class="link" href="@repo/blob/main/CONTRIBUTING.md">{{submit a pull request|envía una pull request}}</a>.</p></details>
 </div></div>
+<div class="outro">
+<button id="motion-outro" class="motion-toggle" type="button" hidden></button>
+<div class="vista"><img src="assets/atlas/roof2.webp" width="1920" height="1080" loading="lazy" alt="{{Brasa and Lumen at a campfire under the aurora|Brasa y Lumen junto a la fogata bajo la aurora}}"><canvas class="sky camp" width="1672" height="941" aria-hidden="true"></canvas></div>
+<div><h2>{{Ready for your first level?|¿Listo para tu primer nivel?}}</h2><a class="primary" href="#install">{{Install GDA|Instalar GDA}} ↑</a></div>
+</div>
 </main>
-<footer class="wrap"><a class="brand" href="#main"><img src="assets/branding/gda.svg" width="26" height="26" alt="">GDA</a><a href="@repo/blob/main/LICENSE">Apache-2.0 · sebakine</a><a href="@repo/blob/main/showcase/LICENSE-SHOWCASE.md">{{Showcase license|Licencia showcases}}</a><a href="@repo/blob/main/NOTICE">NOTICE</a><a href="@repo#readme">README</a><a href="@repo/blob/main/docs/evaluation.md">{{Benchmarks|Benchmarks}}</a><a href="@repo/blob/main/ACCESSIBILITY.md">{{Accessibility|Accesibilidad}}</a><p class="trademark-note">{{Product names and logos are trademarks of their respective owners; no affiliation or endorsement implied.|Los nombres y logos de motores y herramientas pertenecen a sus respectivos propietarios; sin afiliación ni patrocinio.}}</p></footer>
+<footer class="wrap"><a class="coffee" href="https://ko-fi.com/sebakinedev" rel="noopener noreferrer"><span>Ko-fi</span>{{Support GDA|Apoya GDA}}</a><a class="brand" href="#main"><img src="assets/branding/gda.svg" width="26" height="26" alt="">GDA</a><a href="@repo/blob/main/LICENSE">Apache-2.0 · sebakine</a><a href="@repo/blob/main/showcase/LICENSE-SHOWCASE.md">{{Showcase license|Licencia showcases}}</a><a href="@repo/blob/main/NOTICE">NOTICE</a><a href="@repo#readme">README</a><a href="@repo/blob/main/docs/evaluation.md">{{Benchmarks|Benchmarks}}</a><a href="@repo/blob/main/ACCESSIBILITY.md">{{Accessibility|Accesibilidad}}</a><p class="trademark-note">{{Product names and logos are trademarks of their respective owners; no affiliation or endorsement implied.|Los nombres y logos de motores y herramientas pertenecen a sus respectivos propietarios; sin afiliación ni patrocinio.}}</p></footer>
+<script src="night.js" defer></script>
 <script src="site.js" defer></script></body></html>

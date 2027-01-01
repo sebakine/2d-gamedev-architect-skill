@@ -17,9 +17,26 @@ pub fn is_redirected(path: &Path, meta: &fs::Metadata) -> bool {
         return true;
     }
     if meta.file_attributes() & 0x0400 != 0 {
-        return path
-            .canonicalize()
-            .map_or(true, |resolved| resolved != path);
+        let Ok(resolved) = path.canonicalize() else {
+            return true;
+        };
+        let parent_raw = match path.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p,
+            _ => Path::new("."),
+        };
+        let Ok(parent_canon) = parent_raw.canonicalize() else {
+            return true;
+        };
+        let same_parent = resolved.parent() == Some(parent_canon.as_path());
+        let same_name = match (path.file_name(), resolved.file_name()) {
+            (Some(a), Some(b)) => a
+                .to_string_lossy()
+                .eq_ignore_ascii_case(&b.to_string_lossy()),
+            // Path has no final file_name component (e.g. "." or root)
+            (None, _) => resolved == parent_canon,
+            _ => false,
+        };
+        return !(same_parent && same_name);
     }
     false
 }
@@ -73,6 +90,18 @@ pub fn read_bounded_string(path: &Path, max_bytes: u64, label: &str) -> io::Resu
 
 /// Reads a text file up to `max_bytes`, decoding invalid UTF-8 lossily so non-UTF-8 files never crash scans.
 pub fn read_bounded_lossy(path: &Path, max_bytes: u64, label: &str) -> io::Result<String> {
+    read_bounded_lossy_flagged(path, max_bytes, label).map(|(text, _)| text)
+}
+
+/// Reads a text file up to `max_bytes`, returning `(text, had_invalid_utf8)`.
+pub fn read_bounded_lossy_flagged(
+    path: &Path,
+    max_bytes: u64,
+    label: &str,
+) -> io::Result<(String, bool)> {
     let bytes = read_bounded_bytes(path, max_bytes, label)?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    match String::from_utf8(bytes) {
+        Ok(text) => Ok((text, false)),
+        Err(err) => Ok((String::from_utf8_lossy(err.as_bytes()).into_owned(), true)),
+    }
 }

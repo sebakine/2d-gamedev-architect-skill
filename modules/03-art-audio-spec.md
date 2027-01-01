@@ -58,6 +58,6 @@ After importing assets and wiring lighting/shaders, **capture real rendered scre
 - Zero chroma/alpha halos, clipped limbs, stretched sprites or unreadable silhouettes.
 - Clear figure-ground separation and warm-vs-cool focal hierarchy.
 - Visible collision geometry matches platforms, walls and jump clearances.
-- Record creator/license attribution, estimated base RGBA8 bytes (not measured VRAM) (`gda analyze`) and any discovered fixes in `docs/LESSONS.md`.
+- Record creator/license attribution and estimated base RGBA8 bytes (not measured VRAM) (`gda analyze`) in chat or `docs/ART_AUDIO.md`; when tracking lessons is agreed, log discovered visual/import defects in `docs/LESSONS.md`.
 
 For PNG and WAV evidence, run `gda assets ROOT --heuristics --json` and `gda audio ROOT --strict` when the CLI is available. Compare decoded and discovered counts, skipped links, alpha halos, fake transparency, clipping, silence and sample rates. An all-opaque alpha channel alone does not prove a defect. Otherwise record pixel and audio checks as manual or pending.

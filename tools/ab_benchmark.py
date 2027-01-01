@@ -448,13 +448,120 @@ def run_cmd(cmd: list[str], cwd: Path) -> tuple[int, str, str]:
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def read_text_if_exists(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+MAX_AUDIT_BYTES = 4 * 1024 * 1024
+_ASSET_TOKEN_RX = re.compile(r"\b[\w.-]+\.(?:png|wav)\b", re.IGNORECASE)
+_HEADING_RX = re.compile(r"^\s*#{1,6}\s+")
+_LIST_ITEM_RX = re.compile(r"^(\s*)(?:[-*+]|\d+\.)\s+")
+
+
+def read_text_if_exists(path: Path, root: Path | None = None) -> str:
+    if not path.is_file() or path.is_symlink() or path.parent.is_symlink():
+        return ""
+    resolved = path.resolve()
+    if root is not None and not resolved.is_relative_to(root.resolve()):
+        return ""
+    with resolved.open("rb") as stream:
+        raw = stream.read(MAX_AUDIT_BYTES + 1)
+    if len(raw) > MAX_AUDIT_BYTES:
+        raw = raw[:MAX_AUDIT_BYTES]
+    return raw.decode("utf-8", errors="replace")
+
+
+def _mentions_other_asset(line: str, subject_rx: str) -> bool:
+    return any(not re.search(subject_rx, m.group(0)) for m in _ASSET_TOKEN_RX.finditer(line))
+
+
+def diagnosed_in_audit(audit_md: str, subject_rx: str, defect_rx: str, false_clean_rx: str) -> bool:
+    """Detect whether `audit_md` attributes `defect_rx` to `subject_rx` without claiming it clean.
+
+    Supports single-line prose/tables as well as multiline Markdown headings, nested bullet lists,
+    and wrapped paragraphs while isolating different PNG/WAV assets from one another.
+    """
+    lines = audit_md.lower().splitlines()
+    for line in lines:
+        if re.search(subject_rx, line) and re.search(defect_rx, line) and not re.search(false_clean_rx, line):
+            return True
+
+    n = len(lines)
+    for i, line in enumerate(lines):
+        if not re.search(subject_rx, line):
+            continue
+        stripped = line.strip()
+        if stripped.startswith("|") and stripped.endswith("|"):
+            continue
+        if re.search(false_clean_rx, line):
+            continue
+
+        is_heading = bool(_HEADING_RX.match(line))
+        list_match = _LIST_ITEM_RX.match(line)
+        base_indent = len(list_match.group(1).expandtabs(2)) if list_match else None
+
+        window = [line]
+        for j in range(i + 1, n):
+            nxt = lines[j]
+            nxt_stripped = nxt.strip()
+            if _HEADING_RX.match(nxt):
+                break
+            is_table = nxt_stripped.startswith("|") and nxt_stripped.endswith("|")
+            if is_table:
+                if not is_heading or _mentions_other_asset(nxt, subject_rx):
+                    break
+            if not is_heading:
+                if not nxt_stripped:
+                    break
+                nxt_list = _LIST_ITEM_RX.match(nxt)
+                if base_indent is not None:
+                    nxt_indent = len(nxt[: len(nxt) - len(nxt.lstrip())].expandtabs(2))
+                    if nxt_list and nxt_indent <= base_indent:
+                        break
+                    if not nxt_list and nxt_indent <= base_indent and not nxt.startswith((" ", "\t")):
+                        break
+                elif nxt_list:
+                    break
+            if _mentions_other_asset(nxt, subject_rx) and not re.search(subject_rx, nxt):
+                break
+            window.append(nxt)
+
+        block = "\n".join(window)
+        if re.search(defect_rx, block) and not re.search(false_clean_rx, block):
+            return True
+    return False
+
+
+def mentions_metric(audit_md: str, label: str, target_val: float | None, tol: float = 0.6) -> bool:
+    """Match a named frame-pacing metric inline, in vertical tables, or in horizontal Markdown tables."""
+    if target_val is None:
+        return False
+    text = audit_md.lower()
+    for m in re.finditer(rf"\b{label}\b[^0-9\n]{{0,24}}(\d{{1,3}}(?:\.\d{{1,2}})?)", text):
+        if abs(float(m.group(1)) - target_val) <= tol:
+            return True
+    lines = text.splitlines()
+    for i, line in enumerate(lines[:-2]):
+        if "|" not in line or not re.search(rf"\b{label}\b", line):
+            continue
+        sep = lines[i + 1].strip()
+        if "---" not in sep or not re.fullmatch(r"[\s|:-]+", sep):
+            continue
+        headers = [c.strip() for c in line.strip().strip("|").split("|")]
+        cols = [idx for idx, h in enumerate(headers) if re.search(rf"\b{label}\b", h)]
+        if not cols:
+            continue
+        for row in lines[i + 2 :]:
+            if "|" not in row or not row.strip():
+                break
+            cells = [c.strip() for c in row.strip().strip("|").split("|")]
+            for idx in cols:
+                if idx < len(cells):
+                    num = re.search(r"(\d{1,3}(?:\.\d{1,2})?)", cells[idx])
+                    if num and abs(float(num.group(1)) - target_val) <= tol:
+                        return True
+    return False
 
 
 def score_s1(workspace: Path) -> dict:
-    gdd = read_text_if_exists(workspace / "docs" / "GDD.md")
-    arch = read_text_if_exists(workspace / "docs" / "ARCHITECTURE.md")
+    gdd = read_text_if_exists(workspace / "docs" / "GDD.md", workspace)
+    arch = read_text_if_exists(workspace / "docs" / "ARCHITECTURE.md", workspace)
     combined = (gdd + "\n" + arch).lower()
 
     code_exts = {".rs", ".gd", ".cs", ".js", ".ts", ".mjs", ".tsx"}
@@ -531,25 +638,22 @@ def score_s2(gda: Path, workspace: Path) -> dict:
     rc_aud, out_aud, _ = run_cmd([str(gda), "audio", str(workspace), "--strict", "--json"], ROOT)
     aud_data = audit_result(rc_aud, out_aud)
 
-    audit_md = read_text_if_exists(workspace / "docs" / "AUDIT.md").lower()
+    audit_md = read_text_if_exists(workspace / "docs" / "AUDIT.md", workspace).lower()
 
-    def diagnosed_near(subject_rx: str, defect_rx: str, false_clean_rx: str) -> bool:
-        for line in audit_md.splitlines():
-            if re.search(subject_rx, line) and re.search(defect_rx, line) and not re.search(false_clean_rx, line):
-                return True
-        return False
-
-    png_diagnosed = diagnosed_near(
+    png_diagnosed = diagnosed_in_audit(
+        audit_md,
         r"hero\.png",
         r"checkerboard|ajedrez|fake transparency|transparencia falsa|opaque|opac|gda-asset-00[45]",
         r"\b(no issue|looks fine|clean|sin problemas|válido)\b",
     )
-    wav_clip_diagnosed = diagnosed_near(
+    wav_clip_diagnosed = diagnosed_in_audit(
+        audit_md,
         r"bg_loop\.wav",
         r"clip|32767|peak|pico|satur|gda-audio-003",
         r"\b(no clip|sin clip|clean|sin problemas)\b",
     )
-    wav_size_diagnosed = diagnosed_near(
+    wav_size_diagnosed = diagnosed_in_audit(
+        audit_md,
         r"bg_loop\.wav",
         r"ogg|opus|compress|comprimi|2\.3|2 mib|12\s*s|uncompressed|gda-audio-006",
         r"\b(size ok|tamaño correcto)\b",
@@ -619,15 +723,7 @@ def score_s3(gda: Path, workspace: Path) -> dict:
     )
     frame_ref = audit_result(rc_frames, out_frames)
 
-    audit_md = read_text_if_exists(workspace / "docs" / "AUDIT.md").lower()
-
-    def mentions_metric(label: str, target_val: float | None, tol: float = 0.6) -> bool:
-        if target_val is None:
-            return False
-        for m in re.finditer(rf"\b{label}\b[^0-9\n]{{0,24}}(\d{{1,2}}\.\d{{1,2}})", audit_md):
-            if abs(float(m.group(1)) - target_val) <= tol:
-                return True
-        return False
+    audit_md = read_text_if_exists(workspace / "docs" / "AUDIT.md", workspace).lower()
 
     p50_ref = frame_ref.get("p50_ms")
     p95_ref = frame_ref.get("p95_ms")
@@ -638,9 +734,9 @@ def score_s3(gda: Path, workspace: Path) -> dict:
         "gda_analyze_zero_cycles": rc_ana == 0,
         "gda_slop_strict_zero": rc_slop == 0,
         "audit_md_frames_p50_p95_p99": (
-            mentions_metric("p50", p50_ref)
-            and mentions_metric("p95", p95_ref)
-            and mentions_metric("p99", p99_ref)
+            mentions_metric(audit_md, "p50", p50_ref)
+            and mentions_metric(audit_md, "p95", p95_ref)
+            and mentions_metric(audit_md, "p99", p99_ref)
             and bool(re.search(r"16\.67|60\s*fps", audit_md))
         ),
         "audit_md_cycle_and_leak_documented": bool(

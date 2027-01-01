@@ -32,18 +32,65 @@ impl Default for AnalyzeConfig {
     }
 }
 
+fn strip_json_trailing_commas(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len);
+    let mut i = 0;
+    let mut in_str = false;
+    while i < len {
+        let b = bytes[i];
+        if in_str {
+            let ch = input[i..].chars().next().unwrap();
+            out.push(ch);
+            if b == b'\\' && i + 1 < len {
+                let next = input[i + 1..].chars().next().unwrap();
+                out.push(next);
+                i += 1 + next.len_utf8();
+                continue;
+            }
+            if b == b'"' {
+                in_str = false;
+            }
+            i += ch.len_utf8();
+            continue;
+        }
+        if b == b'"' {
+            in_str = true;
+            out.push('"');
+            i += 1;
+            continue;
+        }
+        if b == b',' {
+            let mut j = i + 1;
+            while j < len && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j < len && matches!(bytes[j], b'}' | b']') {
+                i += 1;
+                continue;
+            }
+        }
+        let ch = input[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
 fn load_tsconfig_aliases(root: &Path) -> Vec<(String, String)> {
     let path = root.join("tsconfig.json");
     let Ok(meta) = std::fs::symlink_metadata(&path) else {
         return Vec::new();
     };
-    if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > 4_000_000 {
+    if crate::walk::is_redirected(&path, &meta) || !meta.is_file() || meta.len() > 4_000_000 {
         return Vec::new();
     }
-    let Ok(text) = std::fs::read_to_string(&path) else {
+    let Ok(text) = crate::walk::read_bounded_string(&path, 4_000_000, "tsconfig.json") else {
         return Vec::new();
     };
-    let (cleaned, _) = lex_strip(text.trim_start_matches('\u{feff}'), false);
+    let (cleaned, _) = lex_strip_lang(text.trim_start_matches('\u{feff}'), false, false);
+    let cleaned = strip_json_trailing_commas(&cleaned);
     let Ok(data) = serde_json::from_str::<Value>(&cleaned) else {
         return Vec::new();
     };
@@ -67,6 +114,9 @@ fn load_tsconfig_aliases(root: &Path) -> Vec<(String, String)> {
                 continue;
             };
             let prefix = pattern.trim_end_matches('*').to_owned();
+            if prefix.is_empty() {
+                continue;
+            }
             let raw_target = first.trim_end_matches('*').trim_start_matches("./");
             let resolved_target = if base.is_empty() || base == "." {
                 raw_target.to_owned()
@@ -77,14 +127,6 @@ fn load_tsconfig_aliases(root: &Path) -> Vec<(String, String)> {
         }
     }
     aliases
-}
-
-pub fn read_text_lossy(path: &Path) -> io::Result<(String, bool)> {
-    let bytes = std::fs::read(path)?;
-    match String::from_utf8(bytes) {
-        Ok(text) => Ok((text, false)),
-        Err(err) => Ok((String::from_utf8_lossy(err.as_bytes()).into_owned(), true)),
-    }
 }
 
 pub fn rename_with_retry(from: &Path, to: &Path) -> io::Result<()> {
@@ -108,13 +150,13 @@ pub fn project_config(root: &Path) -> io::Result<Value> {
         return Ok(json!({}));
     }
     let meta = path.symlink_metadata()?;
-    if meta.is_symlink() || !meta.is_file() {
+    if crate::walk::is_redirected(&path, &meta) || !meta.is_file() {
         return Err(io::Error::other("Invalid .gdarc.json path"));
     }
     if meta.len() > 1_048_576 {
         return Err(io::Error::other(".gdarc.json exceeds 1 MiB limit"));
     }
-    let text = std::fs::read_to_string(&path)?;
+    let text = crate::walk::read_bounded_string(&path, 1_048_576, ".gdarc.json")?;
     let data: Value =
         serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(io::Error::other)?;
     Ok(data)
@@ -187,6 +229,7 @@ pub struct ScriptFacts {
     pub roles: BTreeMap<String, usize>,
     pub len: u64,
     pub mtime: Option<u128>,
+    pub lossy: bool,
 }
 
 impl ScriptFacts {
@@ -232,6 +275,7 @@ impl ScriptFacts {
         for (k, v) in value.get("roles")?.as_object()? {
             roles.insert(k.clone(), usize::try_from(v.as_u64()?).ok()?);
         }
+        let lossy = value.get("lossy").and_then(Value::as_bool).unwrap_or(false);
         Some(Self {
             lines,
             imports,
@@ -240,6 +284,7 @@ impl ScriptFacts {
             roles,
             len,
             mtime,
+            lossy,
         })
     }
 
@@ -250,6 +295,7 @@ impl ScriptFacts {
             "namespaces": self.namespaces,
             "funcs": self.funcs,
             "roles": self.roles,
+            "lossy": self.lossy,
             "stamp": [self.len, self.mtime.map(|n| n.to_string())],
         })
     }
@@ -303,10 +349,15 @@ pub fn contains_marker(line: &str, marker: &str) -> bool {
 /// Strip comments (//, /* ... */, and # for GDScript) while preserving line numbers.
 /// Returns (no_comments_with_strings, code_only_no_strings).
 pub fn lex_strip(text: &str, hash_comments: bool) -> (String, String) {
+    lex_strip_lang(text, hash_comments, !hash_comments)
+}
+
+pub fn lex_strip_lang(text: &str, hash_comments: bool, backtick_strings: bool) -> (String, String) {
     let bytes = text.as_bytes();
     let len = bytes.len();
     let mut no_comments = String::with_capacity(len);
     let mut code_only = String::with_capacity(len);
+    let mut last_sig: u8 = 0;
     let mut i = 0;
     while i < len {
         let b = bytes[i];
@@ -339,11 +390,85 @@ pub fn lex_strip(text: &str, hash_comments: bool) -> (String, String) {
             }
             continue;
         }
-        // C# verbatim strings: @"..." with "" escapes
-        if !hash_comments && b == b'@' && i + 1 < len && bytes[i + 1] == b'"' {
-            no_comments.push_str("@\"");
+        // JS/TS regex literal `/.../` on a single line so quotes inside regex do not blank code.
+        if !hash_comments
+            && backtick_strings
+            && b == b'/'
+            && (last_sig == 0
+                || matches!(
+                    last_sig,
+                    b'=' | b'('
+                        | b'['
+                        | b'{'
+                        | b','
+                        | b':'
+                        | b';'
+                        | b'!'
+                        | b'?'
+                        | b'&'
+                        | b'|'
+                        | b'^'
+                        | b'~'
+                        | b'+'
+                        | b'-'
+                        | b'*'
+                        | b'%'
+                        | b'<'
+                        | b'>'
+                        | b'\n'
+                ))
+        {
+            let mut j = i + 1;
+            let mut in_class = false;
+            let mut closed = None;
+            while j < len && bytes[j] != b'\n' && bytes[j] != b'\r' {
+                let c = bytes[j];
+                if c == b'\\' && j + 1 < len && bytes[j + 1] != b'\n' {
+                    j += 2;
+                    continue;
+                }
+                if c == b'[' {
+                    in_class = true;
+                } else if c == b']' {
+                    in_class = false;
+                } else if c == b'/' && !in_class {
+                    closed = Some(j);
+                    break;
+                }
+                j += 1;
+            }
+            if let Some(end_slash) = closed {
+                let mut end = end_slash + 1;
+                while end < len && bytes[end].is_ascii_alphabetic() {
+                    end += 1;
+                }
+                no_comments.push_str(&text[i..end]);
+                code_only.push(' ');
+                last_sig = b')';
+                i = end;
+                continue;
+            }
+        }
+        // C# verbatim and interpolated verbatim strings: @"...", @$"...", $@"..."
+        let verbatim_prefix = if !hash_comments {
+            if b == b'@' && i + 1 < len && bytes[i + 1] == b'"' {
+                Some(2usize)
+            } else if ((b == b'@' && i + 2 < len && bytes[i + 1] == b'$')
+                || (b == b'$' && i + 2 < len && bytes[i + 1] == b'@'))
+                && bytes[i + 2] == b'"'
+            {
+                Some(3usize)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(prefix_len) = verbatim_prefix {
+            no_comments.push_str(&text[i..i + prefix_len]);
             code_only.push(' ');
-            i += 2;
+            last_sig = b'"';
+            i += prefix_len;
             while i < len {
                 let c = bytes[i];
                 if c == b'"' {
@@ -368,7 +493,7 @@ pub fn lex_strip(text: &str, hash_comments: bool) -> (String, String) {
             }
             continue;
         }
-        if matches!(b, b'"' | b'\'' | b'`') {
+        if matches!(b, b'"' | b'\'') || (backtick_strings && b == b'`') {
             let quote = b;
             if hash_comments && bytes[i..].starts_with(&[quote; 3]) {
                 i += 3;
@@ -380,16 +505,24 @@ pub fn lex_strip(text: &str, hash_comments: bool) -> (String, String) {
                     i += 1;
                 }
                 i = (i + 3).min(len);
+                last_sig = quote;
                 continue;
             }
             no_comments.push(quote as char);
             code_only.push(' ');
+            last_sig = quote;
             i += 1;
             while i < len {
                 let c = bytes[i];
                 if c == b'\\' && i + 1 < len {
                     no_comments.push('\\');
                     let next = bytes[i + 1];
+                    if next == b'\r' && i + 2 < len && bytes[i + 2] == b'\n' {
+                        no_comments.push_str("\r\n");
+                        code_only.push('\n');
+                        i += 3;
+                        continue;
+                    }
                     if next == b'\n' {
                         no_comments.push('\n');
                         code_only.push('\n');
@@ -424,6 +557,9 @@ pub fn lex_strip(text: &str, hash_comments: bool) -> (String, String) {
         let ch = text[i..].chars().next().unwrap();
         no_comments.push(ch);
         code_only.push(ch);
+        if b == b'\n' || !b.is_ascii_whitespace() {
+            last_sig = b;
+        }
         i += ch.len_utf8();
     }
     (no_comments, code_only)
@@ -477,39 +613,74 @@ fn extract_dependencies(
 
     // Handle single-line and multiline JS/TS imports/exports and function-style loaders.
     for token in ["preload(", "load(", "require(", "import("] {
-        let mut rest = no_comments;
-        while let Some((_, tail)) = rest.split_once(token) {
-            if let Some(raw) = extract_quoted_after(tail) {
-                if let Some(target) = resolve(file, raw) {
-                    links.insert(target);
-                } else if !raw.is_empty() {
-                    links.insert(format!("alias:{raw}"));
+        let mut offset = 0usize;
+        while let Some(rel) = no_comments[offset..].find(token) {
+            let start = offset + rel;
+            let before = &no_comments[..start];
+            let prev = before.as_bytes().last().copied();
+            let boundary_ok = match prev {
+                None => true,
+                Some(b'.') => token == "load(" && before.ends_with("ResourceLoader."),
+                Some(b) => !is_ident_byte(b),
+            };
+            let tail = &no_comments[start + token.len()..];
+            if boundary_ok {
+                if let Some(raw) = extract_quoted_after(tail) {
+                    if let Some(target) = resolve(file, raw) {
+                        links.insert(target);
+                    } else if !raw.is_empty() {
+                        links.insert(format!("alias:{raw}"));
+                    }
                 }
             }
-            rest = tail;
+            offset = start + token.len();
         }
     }
 
-    // Multiline `import ... from '...'` and `export ... from '...'`
-    // Only inspect statements that start with import/export to avoid matching "from '...'" inside string literals.
+    // Multiline `import ... from '...'` and `export { ... } / * from '...'`
+    // Bounded to prevent O(N^2) blowup on semicolon-free files.
     let mut stmt_buf = String::new();
+    let mut stmt_lines = 0usize;
     let mut in_import_export = false;
     for line in no_comments.lines() {
         let trimmed = line.trim();
-        if trimmed.starts_with("import ")
+        let starts_import = trimmed.starts_with("import ")
             || trimmed.starts_with("import{")
-            || trimmed.starts_with("import*")
-            || trimmed.starts_with("export ")
+            || trimmed.starts_with("import*");
+        let starts_reexport = trimmed.starts_with("export {")
             || trimmed.starts_with("export{")
+            || trimmed.starts_with("export *")
             || trimmed.starts_with("export*")
-        {
+            || trimmed.starts_with("export type {")
+            || trimmed.starts_with("export type *");
+        if starts_import || starts_reexport {
             in_import_export = true;
             stmt_buf.clear();
+            stmt_lines = 0;
+        } else if in_import_export
+            && (trimmed.starts_with("export ")
+                || trimmed.starts_with("function ")
+                || trimmed.starts_with("class ")
+                || trimmed.starts_with("const ")
+                || trimmed.starts_with("let ")
+                || trimmed.starts_with("var ")
+                || trimmed.starts_with("interface "))
+        {
+            in_import_export = false;
+            stmt_buf.clear();
+            stmt_lines = 0;
         }
         if in_import_export {
+            stmt_lines += 1;
+            if stmt_lines > 32 || stmt_buf.len() + trimmed.len() > 4096 {
+                in_import_export = false;
+                stmt_buf.clear();
+                stmt_lines = 0;
+                continue;
+            }
             stmt_buf.push_str(trimmed);
             stmt_buf.push(' ');
-            let mut rest = stmt_buf.as_str();
+            let mut rest = trimmed;
             let mut matched = false;
             while let Some((before, tail)) = rest.split_once("from") {
                 let prev_ok = before.as_bytes().last().is_none_or(|b| !is_ident_byte(*b));
@@ -532,6 +703,7 @@ fn extract_dependencies(
             if matched || trimmed.ends_with(';') {
                 in_import_export = false;
                 stmt_buf.clear();
+                stmt_lines = 0;
             }
         }
     }
@@ -551,18 +723,62 @@ fn extract_dependencies(
     }
 }
 
+fn extract_gd_func_name(line: &str) -> Option<&str> {
+    let mut rest = line.trim_start();
+    // Skip leading GDScript annotations like `@rpc("any_peer") func foo(`.
+    while let Some(after_at) = rest.strip_prefix('@') {
+        let end_ident = after_at
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .unwrap_or(after_at.len());
+        let tail = after_at[end_ident..].trim_start();
+        if let Some(after_paren) = tail.strip_prefix('(') {
+            let mut depth = 1usize;
+            let mut pos = 0usize;
+            for (idx, ch) in after_paren.char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            pos = idx + 1;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if depth != 0 {
+                return None;
+            }
+            rest = after_paren[pos..].trim_start();
+        } else {
+            rest = tail;
+        }
+    }
+    if let Some(after_static) = rest.strip_prefix("static ") {
+        rest = after_static.trim_start();
+    }
+    let after_func = rest.strip_prefix("func ")?;
+    let (name, _) = after_func.split_once('(')?;
+    let name = name.trim();
+    (!name.is_empty()).then_some(name)
+}
+
 pub fn facts(file: &str, text: &str, len: u64, mtime: Option<u128>) -> ScriptFacts {
-    if file.ends_with(".rs") {
+    let lower = file.to_ascii_lowercase();
+    if lower.ends_with(".rs") {
         return crate::rust_scan::facts(text, len, mtime);
     }
-    let is_gd = file.ends_with(".gd");
-    let is_cs = file.ends_with(".cs");
-    let (no_comments, code_only) = lex_strip(text, is_gd);
+    let is_gd = lower.ends_with(".gd");
+    let is_cs = lower.ends_with(".cs");
+    let (no_comments, code_only) = lex_strip_lang(text, is_gd, !is_gd && !is_cs);
     let mut links = BTreeSet::new();
     let mut namespaces = BTreeSet::new();
     extract_dependencies(file, &no_comments, is_cs, &mut links, &mut namespaces);
 
     let mut groups: Vec<BTreeMap<String, usize>> = vec![BTreeMap::new()];
+    let mut scope_stack: Vec<(i32, usize)> = vec![(0, 0)];
+    let mut brace_depth: i32 = 0;
     let mut funcs = BTreeSet::new();
     let count = text.lines().count() as u64;
     for (i, line) in code_only.lines().enumerate() {
@@ -571,13 +787,17 @@ pub fn facts(file: &str, text: &str, len: u64, mtime: Option<u128>) -> ScriptFac
             continue;
         }
         if is_gd {
-            if let Some(rest) = line.strip_prefix("func ") {
-                if let Some((name, _)) = rest.split_once('(') {
-                    let name = name.trim();
-                    if !name.is_empty() {
-                        funcs.insert(name.to_owned());
-                    }
+            if let Some(rest) = line.strip_prefix("class_name ") {
+                let cname = rest
+                    .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .next()
+                    .unwrap_or("");
+                if !cname.is_empty() {
+                    namespaces.insert(format!("gd_class:{cname}"));
                 }
+            }
+            if let Some(name) = extract_gd_func_name(line) {
+                funcs.insert(name.to_owned());
             }
         }
         // Count responsibilities per declared type. Imports, generated code
@@ -593,9 +813,12 @@ pub fn facts(file: &str, text: &str, len: u64, mtime: Option<u128>) -> ScriptFac
             && !line.contains(" : class")
             && !line.contains(" : struct")
         {
+            let idx = groups.len();
             groups.push(BTreeMap::new());
+            scope_stack.push((brace_depth, idx));
         }
-        let roles = groups.last_mut().unwrap();
+        let active_group = scope_stack.last().map_or(0, |&(_, idx)| idx);
+        let roles = &mut groups[active_group];
         for (role, markers) in [
             (
                 "input",
@@ -628,10 +851,26 @@ pub fn facts(file: &str, text: &str, len: u64, mtime: Option<u128>) -> ScriptFac
                 roles.insert(role.to_owned(), i + 1);
             }
         }
+        if !is_gd {
+            for ch in line.chars() {
+                match ch {
+                    '{' => brace_depth += 1,
+                    '}' => {
+                        brace_depth -= 1;
+                        while scope_stack.len() > 1
+                            && scope_stack.last().is_some_and(|&(d, _)| brace_depth <= d)
+                        {
+                            scope_stack.pop();
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
-    let generated = file.ends_with(".g.cs")
-        || file.ends_with(".generated.cs")
-        || file.ends_with(".d.ts")
+    let generated = lower.ends_with(".g.cs")
+        || lower.ends_with(".generated.cs")
+        || lower.ends_with(".d.ts")
         || text
             .lines()
             .take(5)
@@ -652,6 +891,7 @@ pub fn facts(file: &str, text: &str, len: u64, mtime: Option<u128>) -> ScriptFac
         roles,
         len,
         mtime,
+        lossy: false,
     }
 }
 
@@ -687,6 +927,35 @@ pub fn module_edges(files: &BTreeMap<String, ScriptFacts>) -> BTreeSet<(String, 
         }
     }
     edges
+}
+
+fn resolve_js_ts_target<'a>(
+    base: &str,
+    files: &'a BTreeMap<String, ScriptFacts>,
+    candidate: &mut String,
+) -> Option<&'a str> {
+    for suffix in ["", ".ts", ".js", ".tsx", ".mjs", "/index.ts", "/index.js"] {
+        candidate.clear();
+        candidate.push_str(base);
+        candidate.push_str(suffix);
+        if let Some((key, _)) = files.get_key_value(candidate.as_str()) {
+            return Some(key.as_str());
+        }
+    }
+    if let Some(stem) = base
+        .strip_suffix(".js")
+        .or_else(|| base.strip_suffix(".mjs"))
+    {
+        for suffix in [".ts", ".tsx"] {
+            candidate.clear();
+            candidate.push_str(stem);
+            candidate.push_str(suffix);
+            if let Some((key, _)) = files.get_key_value(candidate.as_str()) {
+                return Some(key.as_str());
+            }
+        }
+    }
+    None
 }
 
 pub fn build_graph(
@@ -738,27 +1007,15 @@ pub fn build_graph(
                 for (prefix, replacement) in ts_aliases {
                     if let Some(rest) = raw_alias.strip_prefix(prefix.as_str()) {
                         let mapped = format!("{replacement}{rest}");
-                        for suffix in ["", ".ts", ".js", ".tsx", ".mjs", "/index.ts", "/index.js"] {
-                            candidate.clear();
-                            candidate.push_str(&mapped);
-                            candidate.push_str(suffix);
-                            if let Some((key, _)) = files.get_key_value(candidate.as_str()) {
-                                targets.insert(key.clone());
-                                break;
-                            }
+                        if let Some(target) = resolve_js_ts_target(&mapped, files, &mut candidate) {
+                            targets.insert(target.to_owned());
                         }
                     }
                 }
                 continue;
             }
-            for suffix in ["", ".ts", ".js", ".tsx", ".mjs", "/index.ts", "/index.js"] {
-                candidate.clear();
-                candidate.push_str(name);
-                candidate.push_str(suffix);
-                if let Some((key, _)) = files.get_key_value(candidate.as_str()) {
-                    targets.insert(key.clone());
-                    break;
-                }
+            if let Some(target) = resolve_js_ts_target(name, files, &mut candidate) {
+                targets.insert(target.to_owned());
             }
         }
         graph.insert(file.clone(), targets);
@@ -821,8 +1078,11 @@ pub fn review(
             .values()
             .flat_map(|targets| targets.iter().map(String::as_str))
             .collect();
-        for file in files.keys() {
-            if !file.ends_with(".rs")
+        for (file, data) in files {
+            let is_gd_class = file.to_ascii_lowercase().ends_with(".gd")
+                && data.namespaces.iter().any(|n| n.starts_with("gd_class:"));
+            if !file.to_ascii_lowercase().ends_with(".rs")
+                && !is_gd_class
                 && !incoming.contains(file.as_str())
                 && !referenced.contains(file)
                 && !is_entrypoint(file)

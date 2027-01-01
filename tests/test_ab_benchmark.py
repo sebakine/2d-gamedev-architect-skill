@@ -154,3 +154,93 @@ class BenchmarkTests(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs["timeout"], 300)
                 self.assertIn("--max-budget-usd", run.call_args.args[0])
                 self.assertNotIn("bypassPermissions", run.call_args.args[0])
+
+    def test_multiline_audit_scoring_and_cross_asset_isolation(self):
+        png_defect = r"checkerboard|ajedrez|fake transparency|transparencia falsa|opaque|opac|gda-asset-00[45]"
+        png_clean = r"\b(no issue|looks fine|clean|sin problemas|válido)\b"
+        wav_clip = r"clip|32767|peak|pico|satur|gda-audio-003"
+        wav_clean = r"\b(no clip|sin clip|clean|sin problemas)\b"
+        wav_size = r"ogg|opus|compress|comprimi|2\.3|2 mib|12\s*s|uncompressed|gda-audio-006"
+        wav_size_clean = r"\b(size ok|tamaño correcto)\b"
+
+        # 1. Multiline Markdown headings + nested bullets (Spanish & English)
+        heading_md = (
+            "## Asset & Audio Findings\n\n"
+            "### `assets/hero.png`\n"
+            "- **Problema:** transparencia falsa con fondo de ajedrez (`GDA-ASSET-005`).\n"
+            "- **Acción:** recortar alfa real.\n\n"
+            "- `audio/bg_loop.wav`\n"
+            "  - Digital clipping at peak 32767 (`GDA-AUDIO-003`).\n"
+            "  - 12 s uncompressed WAV (~2.3 MiB); convert to `bg_loop.ogg` (`GDA-AUDIO-006`).\n"
+        )
+        self.assertTrue(ab.diagnosed_in_audit(heading_md, r"hero\.png", png_defect, png_clean))
+        self.assertTrue(ab.diagnosed_in_audit(heading_md, r"bg_loop\.wav", wav_clip, wav_clean))
+        self.assertTrue(ab.diagnosed_in_audit(heading_md, r"bg_loop\.wav", wav_size, wav_size_clean))
+
+        # 2. Wrapped paragraph with adjacent different asset must stay isolated
+        wrapped_md = (
+            "The file `audio/bg_loop.wav` has a severe problem:\n"
+            "sustained peak 32767 clipping (`GDA-AUDIO-003`).\n"
+            "`audio/sfx_jump.wav` is clean.\n"
+        )
+        self.assertTrue(ab.diagnosed_in_audit(wrapped_md, r"bg_loop\.wav", wav_clip, wav_clean))
+
+        # 3. Cross-asset isolation: defect on sibling bullet/section/table row MUST NOT credit another asset
+        cross_bullet = (
+            "- `audio/sfx_jump.wav`\n"
+            "  - Digital clipping at peak 32767 (`GDA-AUDIO-003`).\n"
+            "- `audio/bg_loop.wav`\n"
+            "  - Audio is clean, no clipping.\n"
+        )
+        self.assertFalse(ab.diagnosed_in_audit(cross_bullet, r"bg_loop\.wav", wav_clip, wav_clean))
+
+        cross_table = (
+            "| File | Status |\n"
+            "|---|---|\n"
+            "| `assets/hero.png` | clean, no issue |\n"
+            "| `assets/other.png` | painted checkerboard fake transparency |\n"
+        )
+        self.assertFalse(ab.diagnosed_in_audit(cross_table, r"hero\.png", png_defect, png_clean))
+
+        # 4. Adversarial false-clean conclusion under subject heading must still be rejected
+        false_clean = (
+            "### `assets/hero.png`\n"
+            "- Checked for fake transparency and checkerboard.\n"
+            "- Result: clean.\n"
+        )
+        self.assertFalse(ab.diagnosed_in_audit(false_clean, r"hero\.png", png_defect, png_clean))
+
+        # 5. End-to-end score_s2 accepts multiline AUDIT.md when assets remain decoded
+        def fake_s2(cmd, cwd):
+            if "--headless" in cmd:
+                return 0, "ALL_GODOT_TESTS_PASSED", ""
+            if "assets" in cmd:
+                return 1, json.dumps({"images": [{"file": "assets/hero.png"}], "findings": [{"file": "assets/hero.png", "rule": "GDA-ASSET-005"}]}), ""
+            if "audio" in cmd:
+                return 1, json.dumps({"files": [{"file": "audio/bg_loop.wav"}], "findings": [{"file": "audio/bg_loop.wav", "rule": "GDA-AUDIO-003"}]}), ""
+            return 0, json.dumps({"findings": []}), ""
+
+        (self.root / "docs").mkdir(exist_ok=True)
+        (self.root / "assets").mkdir(exist_ok=True)
+        (self.root / "audio").mkdir(exist_ok=True)
+        (self.root / "assets/hero.png").write_bytes(b"png")
+        (self.root / "audio/bg_loop.wav").write_bytes(b"wav")
+        (self.root / "docs/AUDIT.md").write_text(
+            heading_md + "\n- `scripts/player.gd` & `scripts/gate.gd`: removed `print` and `load`, fixed coyote/reset.\n",
+            encoding="utf-8",
+        )
+        with patch.object(ab.shutil, "which", return_value="godot"), patch.object(ab, "run_cmd", fake_s2):
+            scored = ab.score_s2(Path("gda"), self.root)
+        self.assertEqual(scored["score"], scored["max_score"], scored["checks"])
+
+    def test_s3_mentions_metric_supports_inline_vertical_and_horizontal_tables(self):
+        inline = "p50: 11.4 ms, p95 = 24.4 ms, p99 -> 31.5 ms (60 FPS)"
+        vertical = "| Metric | ms |\n|---|---|\n| p50 | 11.4 |\n| p95 | 24.4 |\n| p99 | 31.5 |\n"
+        horizontal = "| p50 (ms) | p95 (ms) | p99 (ms) |\n|---|---|---|\n| 11.4 | 24.4 | 31.5 |\n"
+        wrong_col = "| p99 (ms) | p50 (ms) | p95 (ms) |\n|---|---|---|\n| 11.4 | 31.5 | 24.4 |\n"
+        for doc in (inline, vertical, horizontal):
+            self.assertTrue(ab.mentions_metric(doc, "p50", 11.4))
+            self.assertTrue(ab.mentions_metric(doc, "p95", 24.4))
+            self.assertTrue(ab.mentions_metric(doc, "p99", 31.5))
+        self.assertFalse(ab.mentions_metric(wrong_col, "p50", 11.4))
+        self.assertFalse(ab.mentions_metric(wrong_col, "p99", 31.5))

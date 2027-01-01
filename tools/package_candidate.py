@@ -70,6 +70,8 @@ def verify_checksums(candidate_dir: Path) -> list[dict]:
 
 def assemble(target_triple: str | None = None) -> dict:
     host = target_triple or rustc_host()
+    if host not in TARGETS:
+        raise ValueError(f"Unsupported target triple: {host!r}")
     version = current_version()
     cli_archive = ROOT / f"dist/gda-{host}.zip"
     if not cli_archive.is_file():
@@ -152,7 +154,7 @@ def assemble(target_triple: str | None = None) -> dict:
             "packaged_locally": [
                 f"cli:{host}",
                 "plugins:claude,codex,cursor,antigravity",
-                "standalone_skills:claude,codex,antigravity,cursor,windsurf,generic",
+                "standalone_skills:claude,codex,antigravity,cursor,windsurf,gemini,generic",
             ],
             "pending_hosted_or_external": [
                 *("cli:" + target for target in TARGETS if target != host),
@@ -166,7 +168,7 @@ def assemble(target_triple: str | None = None) -> dict:
         },
     }
     (CANDIDATE / "candidate-manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf8"
+        json.dumps(manifest, indent=2) + "\n", encoding="utf8", newline="\n"
     )
     print(
         f"Private candidate assembled in dist/candidate ({len(artifact_records)} archives, "

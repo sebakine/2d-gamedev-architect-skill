@@ -69,7 +69,7 @@ runs:
       id: fingerprint
       shell: bash
       run: |
-        PY=$(command -v python3 || command -v python)
+        if python3 -c "import sys" >/dev/null 2>&1; then PY=python3; else PY=python; fi
         "$PY" -I "$GITHUB_ACTION_PATH/tools/action_checks.py" fingerprint
     - name: Cache Rust build
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -96,5 +96,5 @@ runs:
         GDA_REVIEWS: ${{ inputs.review-files }}
         GDA_SARIF: ${{ inputs.sarif-out }}
       run: |
-        PY=$(command -v python3 || command -v python)
+        if python3 -c "import sys" >/dev/null 2>&1; then PY=python3; else PY=python; fi
         "$PY" -I "$GITHUB_ACTION_PATH/tools/action_checks.py" check

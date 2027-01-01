@@ -69,7 +69,7 @@ def audit_directory_policy(target: Path = CLAUDE_DIR) -> None:
         for lineno, line in enumerate(path.read_text(encoding="utf8").splitlines(), 1):
             for label, rx in POLICY_REGEX_ALL:
                 for m in rx.finditer(line):
-                    if is_root_meta and label == "code TLD-like token" and ("github.io" in line or "github.com" in line):
+                    if is_root_meta and label == "code TLD-like token" and m.group(0).lower() in {"github.io", "github.com"}:
                         continue
                     violations.append(f"{rel}:{lineno} [{label}] -> {m.group(0)!r}")
             if not is_root_meta:
@@ -168,8 +168,12 @@ def check_runtime(version, roles, routes):
             check({"/" + item["name"] for item in items} == set(routes), "MCP routes differ")
     for doc in ("README.md", "README.es.md", "docs/cli.md"):
         source = text(doc)
-        check(re.search(r"9 (tools|herramientas|MCP tools)", source) and
-              re.search(r"70 (resources|recursos)", source) and "29" in source, doc)
+        check(
+            re.search(r"9 (tools|herramientas|MCP tools)", source)
+            and re.search(r"70 (resources|recursos)", source)
+            and re.search(r"\b29\s+(?:phase\s+)?(?:prompts|routes|rutas|phases|fases|single-phase routes)", source, re.I),
+            doc,
+        )
     expected = {"skills/gda/SKILL.md"} | {f"skills/gda-{role}/SKILL.md" for role in roles}
     for host in ("claude", "codex", "cursor", "antigravity"):
         with zipfile.ZipFile(ROOT / f"dist/plugins/gda-plugin-{host}.zip") as archive:

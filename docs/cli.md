@@ -18,8 +18,8 @@ Install from the repository with `cargo install --path . --locked`. Alternativel
 | `gda watch ../game [--interval MS] [--once]` | Continuously watch and re-analyze using `.gda-index.json` when scripts change |
 | `gda report a.json b.json [--json\|--sarif]` | Consolidate review evidence to Markdown, JSON or SARIF 2.1.0 |
 | `gda frames frames.csv 60 [--json] [--column NAME]` | Check the [frame pacing budget](performance.md) (supports multi-column CSV) |
-| `gda mcp [--workspace DIR \| --allow-any-root]` | Start a local JSON-RPC 2.0 MCP server over stdio (confined to workspace root by default) exposing 9 tools (`gda_assets` and `gda_audio` included), 70 resources (13 genres + 8 bundled templates) and 29 phase prompts |
-| `gda mcp config --host NAME` | Print ready-to-paste MCP server config for `claude`, `cursor`, `antigravity`, `windsurf`, `codex` or `generic` |
+| `gda mcp [--workspace DIR \| --allow-any-root] [--read-only]` | Start a local JSON-RPC 2.0 MCP server over stdio (confined to workspace root by default; pass `--read-only` to disable state/index writes) exposing 9 tools (`gda_assets` and `gda_audio` included), 70 resources (13 genres + 8 bundled templates) and 29 phase prompts |
+| `gda mcp config --host NAME` | Print ready-to-paste MCP server config for `claude`, `cursor`, `antigravity`, `windsurf`, `gemini`, `codex` or `generic` |
 | `gda completions <bash\|zsh\|powershell>` | Generate shell completion scripts |
 | `gda routes` | Print embedded routes and module paths |
 

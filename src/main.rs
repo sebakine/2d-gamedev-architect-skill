@@ -168,12 +168,13 @@ Workflow, State & Setup:
             return Ok(true);
         }
         Some("next") => {
-            if args
-                .get(1)
-                .and_then(|v| v.to_str())
-                .is_some_and(|s| matches!(s, "-h" | "--help"))
+            let next_usage =
+                "Usage: gda next [ROOT] [/phase] [--json]\ngda next [ROOT] --intent TEXT [--json]";
+            if args[1..]
+                .iter()
+                .any(|v| v.to_str().is_some_and(|s| matches!(s, "-h" | "--help")))
             {
-                println!("Usage: gda next [ROOT] [/phase] [--json]\ngda next [ROOT] --intent TEXT [--json]");
+                println!("{next_usage}");
                 return Ok(true);
             }
             let filtered: Vec<_> = args[1..].iter().filter(|a| *a != "--json").collect();
@@ -187,19 +188,44 @@ Workflow, State & Setup:
                 println!("{}", project::intent_data(Path::new(filtered[0]), text)?);
                 return Ok(true);
             }
-            if filtered.len() > 2 || filtered.iter().any(|a| *a == "--intent") {
-                return Err(
-                    "Usage: gda next [ROOT] [/phase] [--json]\ngda next [ROOT] --intent TEXT [--json]"
-                        .into(),
-                );
+            if filtered.len() > 2
+                || filtered.iter().any(|a| {
+                    a.to_str()
+                        .is_some_and(|s| s == "--intent" || s.starts_with('-'))
+                })
+            {
+                return Err(next_usage.into());
+            }
+            if filtered.len() == 1 {
+                if let Some(s) = filtered[0].to_str() {
+                    if s.starts_with('/') && !Path::new(s).is_dir() {
+                        return project::next(Path::new("."), Some(s));
+                    }
+                }
             }
             let root = filtered
                 .first()
                 .map(|v| Path::new(*v))
                 .unwrap_or(Path::new("."));
-            return project::next(root, filtered.get(1).and_then(|v| v.to_str()));
+            let phase = match filtered.get(1) {
+                None => None,
+                Some(v) => Some(v.to_str().ok_or("Invalid UTF-8 phase argument")?),
+            };
+            return project::next(root, phase);
         }
-        Some("routes") if args.len() == 1 => {
+        Some("routes") => {
+            if args
+                .get(1)
+                .and_then(|v| v.to_str())
+                .is_some_and(|s| matches!(s, "-h" | "--help"))
+                && args.len() == 2
+            {
+                println!("Usage: gda routes");
+                return Ok(true);
+            }
+            if args.len() != 1 {
+                return Err("Usage: gda routes".into());
+            }
             for (route, path) in project::routes() {
                 println!("{route}  {path}")
             }

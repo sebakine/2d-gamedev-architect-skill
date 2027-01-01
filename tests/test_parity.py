@@ -28,7 +28,11 @@ class ParityTests(unittest.TestCase):
                 with self.subTest(cmd=cmd, package=package), tempfile.TemporaryDirectory() as tmp:
                     path = Path(tmp) / "package.json"
                     path.write_text(json.dumps(package), encoding="utf8")
-                    result = subprocess.run([*cmd, "--engine", engine, "--root", tmp], capture_output=True)
+                    result = subprocess.run(
+                        [*cmd, "--engine", engine, "--root", tmp],
+                        capture_output=True,
+                        timeout=15,
+                    )
                     self.assertEqual(result.returncode, 0 if valid else 2, result.stderr)
                     if not valid:
                         self.assertEqual(list(Path(tmp).iterdir()), [path])
@@ -43,8 +47,11 @@ class ParityTests(unittest.TestCase):
                                          b"WAVE", b"fmt ", 16, 3, 1, 48000, 48000 * width,
                                          width, width * 8, b"data", len(data))
                     (Path(tmp) / "test.wav").write_bytes(header + data)
-                    result = subprocess.run([RUST_BIN, "audio", tmp, "--strict", "--json"],
-                                            capture_output=True)
+                    result = subprocess.run(
+                        [RUST_BIN, "audio", tmp, "--strict", "--json"],
+                        capture_output=True,
+                        timeout=15,
+                    )
                     self.assertEqual(result.returncode, 0 if value == 0.25 else 1, result.stderr)
                     if value != 0.25:
                         self.assertEqual(json.loads(result.stdout)["findings"][0]["rule"], "GDA-AUDIO-001")
@@ -59,7 +66,11 @@ class ParityTests(unittest.TestCase):
             for cargo, expected in cases:
                 with self.subTest(cmd=cmd, cargo=cargo), tempfile.TemporaryDirectory() as tmp:
                     (Path(tmp) / "Cargo.toml").write_text(cargo, encoding="utf8")
-                    result = subprocess.run([*cmd, "--engine", "godot", "--root", tmp], capture_output=True)
+                    result = subprocess.run(
+                        [*cmd, "--engine", "godot", "--root", tmp],
+                        capture_output=True,
+                        timeout=15,
+                    )
                     self.assertEqual(result.returncode, expected, result.stderr)
 
     @unittest.skipUnless(RUST_BIN.is_file(), "Build the release CLI first")
@@ -72,9 +83,9 @@ class ParityTests(unittest.TestCase):
                 py_dir.mkdir()
                 extra = ["--layered"] if layered else []
                 subprocess.run([RUST_BIN, "init", "--engine", "web", "--root", str(rs_dir), *extra],
-                               check=True, capture_output=True)
+                               check=True, capture_output=True, timeout=15)
                 subprocess.run([sys.executable, BASE / "scripts/init_project.py", "--engine", "web", "--root", str(py_dir), *extra],
-                               check=True, capture_output=True)
+                               check=True, capture_output=True, timeout=15)
                 rs_tree = sorted(p.relative_to(rs_dir).as_posix() for p in rs_dir.rglob("*"))
                 py_tree = sorted(p.relative_to(py_dir).as_posix() for p in py_dir.rglob("*"))
                 self.assertEqual(rs_tree, py_tree)
@@ -94,6 +105,7 @@ class ParityTests(unittest.TestCase):
             ("unknown_phase", TEMPLATE.replace("Phase=/pitch", "Phase=/bogus"), False),
             ("unknown_engine", TEMPLATE.replace("Engine=undecided", "Engine=unreal"), False),
             ("unknown_lock", TEMPLATE.replace("Locked=none", "Locked=MissingKey"), False),
+            ("mixed_none_lock", TEMPLATE.replace("Locked=none", "Locked=none,Engine"), False),
             ("duplicate_key", TEMPLATE + "\nEngine=web\n", False),
             (
                 "over_30_lines",
@@ -129,6 +141,21 @@ class ParityTests(unittest.TestCase):
         out = subprocess.check_output([str(RUST_BIN), "hosts"], text=True, timeout=15)
         for host in hosts:
             self.assertIn(f"{host}:", out)
+
+    @unittest.skipUnless(RUST_BIN.is_file(), "Build the release CLI first")
+    def test_init_canvas_conflict_and_undecided_state_parity(self):
+        for cmd in ([RUST_BIN, "init"], [sys.executable, BASE / "scripts/init_project.py"]):
+            with self.subTest(cmd=cmd, case="canvas_conflict"), tempfile.TemporaryDirectory() as tmp:
+                html = Path(tmp) / "index.html"
+                html.write_text("<canvas id='g'></canvas><script src='main.js'></script>", encoding="utf8")
+                res = subprocess.run([*cmd, "--engine", "godot", "--root", tmp], capture_output=True, timeout=15)
+                self.assertEqual(res.returncode, 2, res.stderr)
+            with self.subTest(cmd=cmd, case="undecided_state"), tempfile.TemporaryDirectory() as tmp:
+                docs = Path(tmp) / "docs"
+                docs.mkdir()
+                (docs / "STATE.md").write_text(TEMPLATE, encoding="utf8")
+                res = subprocess.run([*cmd, "--engine", "godot", "--root", tmp], capture_output=True, timeout=15)
+                self.assertEqual(res.returncode, 0, res.stderr)
 
 
 if __name__ == "__main__":

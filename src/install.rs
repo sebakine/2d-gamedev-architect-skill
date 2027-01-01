@@ -24,6 +24,17 @@ fn hosts() -> BTreeMap<String, String> {
     serde_json::from_str(include_str!("../adapters/hosts.json")).unwrap()
 }
 
+#[cfg(unix)]
+fn is_executable_file(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn is_executable_file(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|meta| meta.is_file())
+}
+
 pub fn discover(root: &Path) {
     for (host, folder) in hosts() {
         let bin = if host == "antigravity" { "agy" } else { &host };
@@ -31,7 +42,7 @@ pub fn discover(root: &Path) {
             && env::var_os("PATH").is_some_and(|path| {
                 env::split_paths(&path).any(|dir| {
                     let file = dir.join(bin);
-                    file.is_file()
+                    is_executable_file(&file)
                         || (cfg!(windows)
                             && ["exe", "cmd", "bat", "ps1"]
                                 .iter()
@@ -68,9 +79,13 @@ fn safe_dir(root: &Path, rel: &str, create: bool) -> io::Result<PathBuf> {
 }
 
 fn count_files(root: &Path) -> io::Result<usize> {
+    let limit = BUNDLE.len() + 1;
     let mut count = 0usize;
-    let mut stack = vec![root.to_owned()];
-    while let Some(dir) = stack.pop() {
+    let mut stack = vec![(root.to_owned(), 0usize)];
+    while let Some((dir, depth)) = stack.pop() {
+        if depth > crate::analyze::MAX_DEPTH {
+            return Err(io::Error::other("Installed skill exceeds depth limit"));
+        }
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
@@ -79,9 +94,12 @@ fn count_files(root: &Path) -> io::Result<usize> {
                 return Err(io::Error::other("Unexpected symlink in installed skill"));
             }
             if meta.is_dir() {
-                stack.push(path);
+                stack.push((path, depth + 1));
             } else {
                 count += 1;
+                if count >= limit {
+                    return Ok(count);
+                }
             }
         }
     }
@@ -111,8 +129,16 @@ fn apply(action: &str, root: &Path, folder: &str, dry: bool) -> io::Result<()> {
             && count_files(&dest).is_ok_and(|n| n == BUNDLE.len())
             && BUNDLE.iter().all(|(name, data)| {
                 let file = dest.join(name);
-                file.canonicalize().is_ok_and(|p| p == file)
-                    && fs::read(file).is_ok_and(|b| b == *data)
+                fs::symlink_metadata(&file)
+                    .ok()
+                    .filter(|m| {
+                        !crate::walk::is_redirected(&file, m)
+                            && m.is_file()
+                            && m.len() == data.len() as u64
+                    })
+                    .is_some()
+                    && file.canonicalize().is_ok_and(|p| p == file)
+                    && fs::read(&file).is_ok_and(|b| b == *data)
             })
         {
             println!("Already installed: {}", dest.display());
@@ -188,7 +214,7 @@ pub fn run(args: &[OsString]) -> Result<bool, String> {
     let usage = if cmd == "hosts" {
         "Usage: gda hosts [--root DIR]"
     } else {
-        "Usage: gda install|update|uninstall --host <claude|codex|antigravity|cursor|windsurf|generic> [--root DIR] [--dry-run]"
+        "Usage: gda install|update|uninstall --host <claude|codex|antigravity|cursor|windsurf|gemini|generic> [--root DIR] [--dry-run]"
     };
     let mut root = PathBuf::from(".");
     let mut host = None;
@@ -201,8 +227,11 @@ pub fn run(args: &[OsString]) -> Result<bool, String> {
                 return Ok(true);
             }
             Some("--root") => root = PathBuf::from(iter.next().ok_or("Missing root")?),
-            Some("--host") => host = iter.next().and_then(|v| v.to_str()),
-            Some("--dry-run") => dry = true,
+            Some("--host") if cmd != "hosts" => {
+                let val = iter.next().ok_or("Missing --host value")?;
+                host = Some(val.to_str().ok_or("Invalid --host value")?);
+            }
+            Some("--dry-run") if cmd != "hosts" => dry = true,
             _ => return Err(usage.into()),
         }
     }

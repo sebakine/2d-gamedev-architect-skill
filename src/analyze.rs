@@ -10,7 +10,7 @@ use std::{
 };
 
 const INDEX_FILE: &str = ".gda-index.json";
-const INDEX_SCHEMA: &str = "gda-v2";
+const INDEX_SCHEMA: &str = "gda-v3";
 pub(crate) const MAX_DEPTH: usize = 32;
 pub(crate) const MAX_FILES: usize = 20_000;
 
@@ -51,9 +51,39 @@ pub fn analyze_project(root: &Path, index: bool) -> io::Result<Value> {
     scan(&root, index)
 }
 
+fn strip_html_comments(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once("<!--") {
+        out.push_str(before);
+        if let Some((_, tail)) = after.split_once("-->") {
+            rest = tail;
+        } else {
+            return out;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn find_html_attr(tag_lower: &str, key: &str) -> Option<usize> {
+    let needle = format!("{key}=");
+    let bytes = tag_lower.as_bytes();
+    let mut offset = 0usize;
+    while let Some(rel) = tag_lower[offset..].find(&needle) {
+        let idx = offset + rel;
+        if idx > 0 && bytes[idx - 1].is_ascii_whitespace() {
+            return Some(idx);
+        }
+        offset = idx + 1;
+    }
+    None
+}
+
 fn extract_html_scripts(html_rel: &str, text: &str, referenced: &mut BTreeSet<String>) {
+    let stripped = strip_html_comments(text);
     let base_dir = html_rel.rsplit_once('/').map_or("", |(dir, _)| dir);
-    let lower = text.to_ascii_lowercase();
+    let lower = stripped.to_ascii_lowercase();
     let mut pos = 0usize;
     while let Some(rel_idx) = lower[pos..].find("<script") {
         let start = pos + rel_idx + 7;
@@ -61,8 +91,8 @@ fn extract_html_scripts(html_rel: &str, text: &str, referenced: &mut BTreeSet<St
             break;
         };
         let tag_lower = &lower[start..start + end_rel];
-        let tag_orig = &text[start..start + end_rel];
-        if let Some(src_idx) = tag_lower.find("src=") {
+        let tag_orig = &stripped[start..start + end_rel];
+        if let Some(src_idx) = find_html_attr(tag_lower, "src") {
             let after = tag_orig[src_idx + 4..].trim_start();
             let raw = if let Some(rest) = after.strip_prefix('"') {
                 rest.split_once('"').map(|(v, _)| v)
@@ -106,9 +136,29 @@ fn extract_html_scripts(html_rel: &str, text: &str, referenced: &mut BTreeSet<St
 }
 
 fn extract_attr<'a>(line: &'a str, key: &str) -> Option<&'a str> {
-    let needle = format!("{key}=\"");
-    let (_, tail) = line.split_once(&needle)?;
-    tail.split_once('"').map(|(v, _)| v)
+    let bytes = line.as_bytes();
+    let needle = format!("{key}=");
+    let mut offset = 0usize;
+    while let Some(rel) = line[offset..].find(&needle) {
+        let start = offset + rel;
+        let prev_ok =
+            start == 0 || bytes[start - 1].is_ascii_whitespace() || bytes[start - 1] == b'[';
+        if prev_ok {
+            let tail = &line[start + needle.len()..];
+            if let Some(rest) = tail.strip_prefix('"') {
+                return rest.split_once('"').map(|(v, _)| v);
+            }
+            let val = tail
+                .split(|c: char| c.is_ascii_whitespace() || c == ']')
+                .next()
+                .unwrap_or("");
+            if !val.is_empty() {
+                return Some(val);
+            }
+        }
+        offset = start + 1;
+    }
+    None
 }
 
 fn extract_unity_guid(line: &str) -> Option<&str> {
@@ -184,8 +234,8 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
                 .to_string_lossy()
                 .replace('\\', "/");
             paths.insert(rel.clone());
-            if name == "project.godot" && entry.metadata()?.len() <= 256_000 {
-                if let Ok(proj_text) = fs::read_to_string(&path) {
+            if name == "project.godot" && meta.len() <= 256_000 {
+                if let Ok(proj_text) = crate::walk::read_bounded_lossy(&path, 256_000, &rel) {
                     for line in proj_text.lines() {
                         if let Some((_, tail)) = line.split_once("res://") {
                             if let Some((resource, _)) = tail.split_once('"') {
@@ -198,9 +248,11 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
                     }
                 }
             }
-            if rel.starts_with("Assets/") && rel.ends_with(".meta") {
-                if entry.metadata()?.len() <= 65_536 {
-                    if let Ok(meta_text) = fs::read_to_string(&path) {
+            if (rel.starts_with("Assets/") || rel.starts_with("Packages/"))
+                && rel.ends_with(".meta")
+            {
+                if meta.len() <= 65_536 {
+                    if let Ok(meta_text) = crate::walk::read_bounded_lossy(&path, 65_536, &rel) {
                         for line in meta_text.lines() {
                             if let Some(guid) = extract_unity_guid(line) {
                                 let asset = rel.strip_suffix(".meta").unwrap().to_owned();
@@ -210,7 +262,9 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
                         }
                     }
                 }
-                meta_files.push(rel.clone());
+                if rel.starts_with("Assets/") {
+                    meta_files.push(rel.clone());
+                }
                 continue;
             }
             if rel.starts_with("docs/") && rel.ends_with(".md") && meta.len() <= 4_000_000 {
@@ -222,9 +276,11 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
                     }
                 }
             }
-            let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-            if ext.eq_ignore_ascii_case("wav") {
-                let bytes = entry.metadata()?.len();
+            let ext_raw = path.extension().and_then(|x| x.to_str()).unwrap_or("");
+            let ext_lc = ext_raw.to_ascii_lowercase();
+            let ext = ext_lc.as_str();
+            if ext == "wav" {
+                let bytes = meta.len();
                 if bytes >= max_audio_bytes {
                     findings.push(format!(
                         "{rel}: {} MiB uncompressed WAV audio",
@@ -233,7 +289,7 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
                 }
                 continue;
             }
-            if ext.eq_ignore_ascii_case("png") {
+            if ext == "png" {
                 if let Some(bytes) = architecture::png(&path)? {
                     total = total
                         .checked_add(bytes)
@@ -247,9 +303,9 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
                 }
                 continue;
             }
-            if ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm") {
-                if entry.metadata()?.len() <= 4_000_000 {
-                    let (text, _) = architecture::read_text_lossy(&path)?;
+            if ext == "html" || ext == "htm" {
+                if meta.len() <= 4_000_000 {
+                    let text = crate::walk::read_bounded_lossy(&path, 4_000_000, &rel)?;
                     extract_html_scripts(&rel, &text, &mut referenced_scripts);
                 }
                 continue;
@@ -265,7 +321,6 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
             if ext == "scn" {
                 continue;
             }
-            let meta = entry.metadata()?;
             let file_len = meta.len();
             if file_len > 4_000_000 {
                 findings.push(format!("{rel}: skipped file over 4 MB"));
@@ -285,12 +340,15 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
                     reused += 1;
                     old
                 } else {
-                    let (text, lossy) = architecture::read_text_lossy(&path)?;
-                    if lossy {
-                        findings.push(format!("{rel}: non-UTF-8 bytes decoded lossily"));
-                    }
-                    architecture::facts(&rel, &text, file_len, mtime)
+                    let (text, lossy) =
+                        crate::walk::read_bounded_lossy_flagged(&path, 4_000_000, &rel)?;
+                    let mut parsed = architecture::facts(&rel, &text, file_len, mtime);
+                    parsed.lossy = lossy;
+                    parsed
                 };
+                if facts.lossy {
+                    findings.push(format!("{rel}: non-UTF-8 bytes decoded lossily"));
+                }
                 files.insert(rel, facts);
                 continue;
             }
@@ -395,7 +453,10 @@ fn scan(root: &Path, index: bool) -> io::Result<Value> {
     }
     for meta in meta_files {
         let target = meta.strip_suffix(".meta").unwrap();
-        if !paths.contains(target) && !dirs.contains(target) {
+        if !paths.contains(target)
+            && !dirs.contains(target)
+            && root.join(target).symlink_metadata().is_err()
+        {
             findings.push(format!("{meta}: orphaned Unity .meta without asset"));
         }
     }
@@ -598,11 +659,17 @@ pub(crate) fn collect_scripts(
             if total_files > MAX_FILES {
                 return Err(io::Error::other("Project exceeds 20,000 file safety limit"));
             }
-            let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-            if !matches!(ext, "gd" | "cs" | "js" | "ts" | "mjs" | "tsx" | "rs") {
+            let ext = path
+                .extension()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if !matches!(
+                ext.as_str(),
+                "gd" | "cs" | "js" | "ts" | "mjs" | "tsx" | "rs"
+            ) {
                 continue;
             }
-            let meta = entry.metadata()?;
             if meta.len() > 4_000_000 {
                 *oversized += 1;
                 continue;
@@ -612,8 +679,9 @@ pub(crate) fn collect_scripts(
                 .unwrap()
                 .to_string_lossy()
                 .replace('\\', "/");
-            let (text, _) = architecture::read_text_lossy(&path)?;
-            let facts = architecture::facts(&rel, &text, meta.len(), None);
+            let (text, lossy) = crate::walk::read_bounded_lossy_flagged(&path, 4_000_000, &rel)?;
+            let mut facts = architecture::facts(&rel, &text, meta.len(), None);
+            facts.lossy = lossy;
             files.insert(rel, facts);
         }
     }
@@ -704,7 +772,12 @@ pub fn run_graph(args: &[OsString]) -> Result<bool, String> {
         "dot" => {
             println!("digraph GDA {{");
             for (src, id) in &ids {
-                println!("  {id} [label=\"{}\"];", src.replace('"', "\\\""));
+                let escaped = src
+                    .replace('\\', "\\\\")
+                    .replace('"', "\\\"")
+                    .replace('\n', "\\n")
+                    .replace('\r', "");
+                println!("  {id} [label=\"{escaped}\"];");
             }
             for (src, targets) in &graph {
                 for dst in targets {
@@ -721,7 +794,8 @@ pub fn run_graph(args: &[OsString]) -> Result<bool, String> {
         _ => {
             println!("flowchart LR");
             for (src, id) in &ids {
-                println!("  {id}[\"{}\"]", src.replace('"', "'"));
+                let escaped = src.replace('"', "'").replace(['\n', '\r'], " ");
+                println!("  {id}[\"{escaped}\"]");
             }
             for (src, targets) in &graph {
                 for dst in targets {
@@ -768,10 +842,16 @@ pub fn run_watch(args: &[OsString]) -> Result<bool, String> {
         }
         i += 1;
     }
-    let root = root.unwrap_or(Path::new("."));
+    let root = root
+        .unwrap_or(Path::new("."))
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    if !root.is_dir() {
+        return Err("Expected a game directory".into());
+    }
     let mut last_snapshot: Option<String> = None;
     loop {
-        let data = match analyze_project(root, true) {
+        let data = match analyze_project(&root, true) {
             Ok(data) => data,
             Err(err) if !once => {
                 eprintln!("[gda watch] transient scan error (retrying): {err}");

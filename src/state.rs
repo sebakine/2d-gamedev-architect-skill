@@ -42,7 +42,7 @@ fn validate_entries(entries: &[(String, String)]) -> Result<(), String> {
         {
             return Err(format!("Invalid key: {k}"));
         }
-        if v.trim().is_empty() || v.contains(['\n', '\r']) {
+        if v.trim().is_empty() || v.chars().any(char::is_control) {
             return Err(format!("Invalid single-line value for {k}"));
         }
     }
@@ -62,7 +62,13 @@ fn validate_entries(entries: &[(String, String)]) -> Result<(), String> {
     ) {
         return Err(format!("Unknown Engine: {}", map["Engine"]));
     }
-    for key in map["Locked"].split(',').map(str::trim) {
+    let lock_items: Vec<&str> = map["Locked"].split(',').map(str::trim).collect();
+    if lock_items.iter().any(|k| k.is_empty())
+        || (lock_items.len() > 1 && lock_items.contains(&"none"))
+    {
+        return Err(format!("Invalid Locked value: {}", map["Locked"]));
+    }
+    for key in lock_items {
         if key != "none" && !map.contains_key(key) {
             return Err(format!("Unknown lock: {key}"));
         }
@@ -122,7 +128,11 @@ fn commit(path: &Path, original: Option<&str>, body: &str) -> Result<(), String>
         .create_new(true)
         .write(true)
         .open(&temp)
-        .map_err(|e| format!("Cannot stage docs/STATE.md ({e}). Check for a pending write."))?;
+        .map_err(|e| {
+            format!(
+                "Cannot stage docs/STATE.md ({e}). Check for a pending .STATE.md.pending write."
+            )
+        })?;
     let result = (|| -> std::io::Result<()> {
         file.write_all(body.as_bytes())?;
         file.sync_all()?;

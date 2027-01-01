@@ -1,6 +1,6 @@
 use crate::walk;
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, ffi::OsString, path::Path};
+use std::{collections::BTreeSet, ffi::OsString, path::PathBuf};
 
 const SEVERITY: [&str; 4] = ["critical", "high", "medium", "low"];
 const MAX_REPORT_BYTES: u64 = 16 * 1024 * 1024;
@@ -73,19 +73,42 @@ fn merge(reports: &[Value]) -> Result<Value, String> {
     Ok(json!({"revision":revision,"reviews":reviews,"findings":findings,"blockers":blockers}))
 }
 
-pub fn merge_files(paths: &[String]) -> Result<Value, String> {
+pub fn merge_paths(paths: &[PathBuf]) -> Result<Value, String> {
     if paths.len() > MAX_REPORT_FILES {
         return Err(format!("Exceeds {MAX_REPORT_FILES} report file limit"));
     }
     let mut reports = Vec::new();
     for file in paths {
-        let text = walk::read_bounded_string(Path::new(file), MAX_REPORT_BYTES, file)
-            .map_err(|e| format!("{file}: {e}"))?;
+        let label = file.display().to_string();
+        let text = walk::read_bounded_string(file, MAX_REPORT_BYTES, &label)
+            .map_err(|e| format!("{label}: {e}"))?;
         let parsed = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-            .map_err(|e| format!("{file}: {e}"))?;
+            .map_err(|e| format!("{label}: {e}"))?;
         reports.push(parsed);
     }
     merge(&reports)
+}
+
+pub fn merge_files(paths: &[String]) -> Result<Value, String> {
+    let bufs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    merge_paths(&bufs)
+}
+
+fn parse_location(loc: &str) -> (&str, Option<u64>, Option<u64>) {
+    let Some((head, last)) = loc.rsplit_once(':') else {
+        return (loc, None, None);
+    };
+    let Ok(last_num) = last.parse::<u64>() else {
+        return (loc, None, None);
+    };
+    if let Some((file, mid)) = head.rsplit_once(':') {
+        if let Ok(line_num) = mid.parse::<u64>() {
+            let line = (line_num >= 1).then_some(line_num);
+            let col = (line.is_some() && last_num >= 1).then_some(last_num);
+            return (file, line, col);
+        }
+    }
+    (head, (last_num >= 1).then_some(last_num), None)
 }
 
 fn encode_sarif_uri(path: &str) -> String {
@@ -115,18 +138,15 @@ fn to_sarif(report: &Value) -> Value {
                 _ => "note",
             };
             let loc = item["location"].as_str().unwrap_or("");
-            let (raw_uri, line) = match loc.rsplit_once(':') {
-                Some((file, num)) => match num.parse::<u64>() {
-                    Ok(n) if n >= 1 => (file, Some(n)),
-                    Ok(_) => (file, None),
-                    Err(_) => (loc, None),
-                },
-                _ => (loc, None),
-            };
+            let (raw_uri, line, col) = parse_location(loc);
             let uri = encode_sarif_uri(raw_uri);
             let mut physical = json!({ "artifactLocation": { "uri": uri } });
             if let Some(start_line) = line {
-                physical["region"] = json!({ "startLine": start_line });
+                let mut region = json!({ "startLine": start_line });
+                if let Some(start_col) = col {
+                    region["startColumn"] = json!(start_col);
+                }
+                physical["region"] = region;
             }
             json!({
                 "ruleId": item["id"],
@@ -162,30 +182,46 @@ fn to_sarif(report: &Value) -> Value {
     })
 }
 
+fn escape_md_table(s: &str) -> String {
+    s.replace('|', "\\|")
+        .replace('`', "\\`")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn escape_md_inline(s: &str) -> String {
+    s.replace('`', "\\`")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 fn print_report(report: &Value) {
     println!(
         "# GDA review\n\n- **Revision:** `{}`\n- **Unresolved critical/high:** `{}`\n\n## Coverage\n\n| Reviewer | Mode | Scope |\n|---|---|---|",
-        report["revision"].as_str().unwrap(),
+        escape_md_inline(report["revision"].as_str().unwrap()),
         report["blockers"]
     );
     for row in report["reviews"].as_array().unwrap() {
         println!(
             "| {} | {} | {} |",
-            row["reviewer"].as_str().unwrap(),
-            row["mode"].as_str().unwrap(),
-            row["scope"].as_str().unwrap()
+            escape_md_table(row["reviewer"].as_str().unwrap()),
+            escape_md_table(row["mode"].as_str().unwrap()),
+            escape_md_table(row["scope"].as_str().unwrap())
         );
     }
     println!("\n## Findings\n");
     for item in report["findings"].as_array().unwrap() {
         println!(
             "### {} (`{}` · `{}`)\n",
-            item["id"].as_str().unwrap(),
-            item["severity"].as_str().unwrap(),
-            item["status"].as_str().unwrap()
+            escape_md_inline(item["id"].as_str().unwrap()),
+            escape_md_inline(item["severity"].as_str().unwrap()),
+            escape_md_inline(item["status"].as_str().unwrap())
         );
         for label in ["reviewer", "summary", "location", "evidence", "action"] {
-            println!("- **{label}:** {}", item[label].as_str().unwrap());
+            println!(
+                "- **{label}:** {}",
+                escape_md_inline(item[label].as_str().unwrap())
+            );
         }
         println!();
     }

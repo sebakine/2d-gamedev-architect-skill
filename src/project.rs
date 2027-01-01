@@ -21,7 +21,7 @@ fn read(root: &Path, name: &str) -> Result<Option<String>, String> {
     if !resolved.starts_with(root) || !resolved.is_file() {
         return Err(format!("Invalid project file: {name}"));
     }
-    walk::read_bounded_string(&resolved, MAX_MARKER_BYTES, name)
+    walk::read_bounded_lossy(&resolved, MAX_MARKER_BYTES, name)
         .map(|s| Some(s.trim_start_matches('\u{feff}').to_owned()))
         .map_err(|e| format!("{name}: {e}"))
 }
@@ -67,37 +67,50 @@ pub(crate) fn detect(root: &Path) -> Result<Vec<(&'static str, String)>, String>
         ))
     }
     if let Some(text) = read(root, "package.json")? {
-        let pkg: Value = serde_json::from_str(&text).map_err(|e| format!("package.json: {e}"))?;
-        for name in ["phaser", "kaplay"] {
-            if let Some(spec) = ["dependencies", "devDependencies"]
-                .iter()
-                .find_map(|key| pkg[*key][name].as_str())
-            {
-                let range = if spec
-                    .chars()
-                    .all(|c| c.is_ascii_digit() || ".^~* <>=|-".contains(c))
+        if let Ok(pkg) = serde_json::from_str::<Value>(&text) {
+            for name in ["phaser", "kaplay"] {
+                if let Some(spec) = ["dependencies", "devDependencies"]
+                    .iter()
+                    .find_map(|key| pkg[*key][name].as_str())
                 {
-                    spec
-                } else {
-                    "custom"
-                };
-                found.push(("web", format!("package.json ({name} {range})")))
+                    let range = if spec
+                        .chars()
+                        .all(|c| c.is_ascii_digit() || ".^~* <>=|-".contains(c))
+                    {
+                        spec
+                    } else {
+                        "custom"
+                    };
+                    found.push(("web", format!("package.json ({name} {range})")))
+                }
             }
         }
     }
     if let Some(text) = read(root, "Cargo.toml")? {
         let mut in_deps = false;
         for line in text.lines() {
-            let t = line.trim();
-            if t.starts_with('[') {
-                in_deps = t == "[dependencies]" || t == "[workspace.dependencies]";
+            let t = line.split('#').next().unwrap_or("").trim();
+            if t.starts_with('[') && t.ends_with(']') {
+                let section = &t[1..t.len() - 1].trim();
+                if *section == "dependencies.bevy"
+                    || *section == "workspace.dependencies.bevy"
+                    || section.ends_with(".dependencies.bevy")
+                {
+                    found.push(("bevy", "Cargo.toml (bevy)".into()));
+                    break;
+                }
+                in_deps = *section == "dependencies"
+                    || *section == "workspace.dependencies"
+                    || section.ends_with(".dependencies");
                 continue;
             }
-            if in_deps
-                && (t.starts_with("bevy ") || t.starts_with("bevy=") || t.starts_with("bevy."))
-            {
-                found.push(("bevy", "Cargo.toml (bevy)".into()));
-                break;
+            if in_deps {
+                if let Some(rest) = t.strip_prefix("bevy") {
+                    if rest.starts_with(|c: char| c.is_ascii_whitespace() || c == '=' || c == '.') {
+                        found.push(("bevy", "Cargo.toml (bevy)".into()));
+                        break;
+                    }
+                }
             }
         }
     }
@@ -190,7 +203,9 @@ fn rescue_plan(root: &Path, slop_data: &Value) -> Result<Value, String> {
             + usize::from(facts.lines > cfg.max_lines) * 8
             + usize::from(god_families >= cfg.god_object_threshold) * 8
             + fan_out;
-        let strategy = if fan_in >= 2 && (facts.lines > 300 || god_families >= 3) {
+        let strategy = if fan_in >= 2
+            && (facts.lines > cfg.max_lines || god_families >= cfg.god_object_threshold)
+        {
             "stabilize-with-tests-before-extracting"
         } else if fan_in == 0 && risk > 0 {
             "safe-leaf-fix-first"
@@ -319,6 +334,20 @@ pub fn inspect(
             if let Some(route) = doc["phase"].as_str() {
                 println!("Phase: {route}");
             }
+            if let Some(warnings) = doc["warnings"].as_array() {
+                for item in warnings {
+                    if let Some(msg) = item.as_str() {
+                        println!("WARN {msg}");
+                    }
+                }
+            }
+            if let Some(errors) = doc["errors"].as_array() {
+                for item in errors {
+                    if let Some(msg) = item.as_str() {
+                        println!("ERROR {msg}");
+                    }
+                }
+            }
             let s = &data["summary"];
             println!(
                 "Full check: arch={} slop={}e/{}w assets={}e/{}w audio={}e/{}w",
@@ -359,7 +388,11 @@ pub fn inspect(
         return Ok(ok);
     }
 
-    let (ok, data) = inspect_data(root, validate)?;
+    let (mut ok, mut data) = inspect_data(root, validate)?;
+    if strict && data["warnings"].as_array().is_some_and(|w| !w.is_empty()) {
+        ok = false;
+        data["ok"] = json!(false);
+    }
     if machine {
         println!("{data}");
     } else {
@@ -388,7 +421,7 @@ pub fn inspect(
 
 pub fn intent_data(root: &Path, text: &str) -> Result<Value, String> {
     let (phase, read_only) = crate::intent::parse(text)?;
-    let (mut data, state) = route_snapshot(root, Some(phase))?;
+    let (mut data, state) = route_snapshot_with_mode(root, Some(phase), read_only)?;
     if phase == "/pitch" && data["route"] == phase {
         let saved = state.as_ref().and_then(|s| s["Genre"].as_str());
         let source = saved.filter(|g| *g != "undecided").unwrap_or(text);
@@ -410,6 +443,14 @@ pub fn next_data(root: &Path, request: Option<&str>) -> Result<Value, String> {
 pub fn route_snapshot(
     root: &Path,
     request: Option<&str>,
+) -> Result<(Value, Option<Value>), String> {
+    route_snapshot_with_mode(root, request, false)
+}
+
+pub fn route_snapshot_with_mode(
+    root: &Path,
+    request: Option<&str>,
+    read_only: bool,
 ) -> Result<(Value, Option<Value>), String> {
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     if !root.is_dir() {
@@ -451,7 +492,14 @@ pub fn route_snapshot(
     };
     let allow_existing_patch =
         !conflict && !markers.is_empty() && matches!(route, "/lite" | "/refactor");
-    if fields.is_none() && !markers.is_empty() && matches!(route, "/juice" | "/ui" | "/level") {
+    if read_only && !conflict {
+        if fields.is_none() && !markers.is_empty() && matches!(route, "/juice" | "/ui" | "/level") {
+            reason = "Read-only inspection requested; answer without editing files";
+        }
+    } else if fields.is_none()
+        && !markers.is_empty()
+        && matches!(route, "/juice" | "/ui" | "/level")
+    {
         reason = "Inspect the existing mechanic first. Confirm scope before implementation";
     } else if !allow_existing_patch
         && matches!(

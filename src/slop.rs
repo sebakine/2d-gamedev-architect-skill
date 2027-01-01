@@ -1,6 +1,6 @@
 use crate::{
     analyze,
-    architecture::{contains_marker, lex_strip, read_text_lossy, AnalyzeConfig},
+    architecture::{contains_marker, lex_strip, lex_strip_lang, AnalyzeConfig},
     walk,
 };
 use serde_json::{json, Value};
@@ -23,17 +23,47 @@ pub const RULES: &[&str] = &[
 const MAX_DEPTH: usize = 32;
 const MAX_FILES: usize = 20_000;
 
+fn is_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
 fn has_non_empty_call_args(line: &str, call: &str) -> bool {
-    if !contains_marker(line, call) {
-        return false;
+    let bytes = line.as_bytes();
+    let mut offset = 0usize;
+    while let Some(rel) = line[offset..].find(call) {
+        let start = offset + rel;
+        let left_ok = start == 0 || !is_ident_byte(bytes[start - 1]);
+        if left_ok {
+            let tail = &line[start + call.len()..];
+            if let Some((inside, _)) = tail.split_once(')') {
+                if !inside.trim().is_empty() {
+                    return true;
+                }
+            }
+        }
+        offset = start + 1;
     }
-    let Some((_, tail)) = line.split_once(call) else {
-        return false;
-    };
-    let Some((inside, _)) = tail.split_once(')') else {
-        return false;
-    };
-    !inside.trim().is_empty()
+    false
+}
+
+fn contains_standalone_call(line: &str, call: &str, allowed_receiver: Option<&str>) -> bool {
+    let bytes = line.as_bytes();
+    let mut offset = 0usize;
+    while let Some(rel) = line[offset..].find(call) {
+        let start = offset + rel;
+        let left_ok = if start == 0 {
+            true
+        } else if bytes[start - 1] == b'.' {
+            allowed_receiver.is_some_and(|recv| line[..start].ends_with(recv))
+        } else {
+            !is_ident_byte(bytes[start - 1])
+        };
+        if left_ok {
+            return true;
+        }
+        offset = start + 1;
+    }
+    false
 }
 
 fn push_finding(
@@ -66,11 +96,7 @@ fn check_gdscript(rel: &str, text: &str, findings: &mut Vec<Value>) {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        if !raw.starts_with([' ', '\t'])
-            && (trimmed.starts_with("func ")
-                || trimmed.starts_with("static func ")
-                || trimmed.starts_with("class "))
-        {
+        if !raw.starts_with([' ', '\t']) && !trimmed.starts_with('@') {
             in_process = trimmed.starts_with("func _process(");
             in_physics = trimmed.starts_with("func _physics_process(");
         }
@@ -116,7 +142,7 @@ fn check_gdscript(rel: &str, text: &str, findings: &mut Vec<Value>) {
                 "String-based Godot 3 signal connect(); use typed signal.connect(callable)",
             );
         }
-        if (in_process || in_physics) && contains_marker(trimmed, "print(") {
+        if (in_process || in_physics) && contains_standalone_call(trimmed, "print(", None) {
             push_finding(
                 findings,
                 "hot-loop-log",
@@ -126,7 +152,9 @@ fn check_gdscript(rel: &str, text: &str, findings: &mut Vec<Value>) {
                 "print() inside _process/_physics_process degrades frame pacing",
             );
         }
-        if (in_process || in_physics) && contains_marker(trimmed, "load(") {
+        if (in_process || in_physics)
+            && contains_standalone_call(trimmed, "load(", Some("ResourceLoader."))
+        {
             push_finding(
                 findings,
                 "godot-hot-loop-load",
@@ -152,6 +180,77 @@ fn check_gdscript(rel: &str, text: &str, findings: &mut Vec<Value>) {
     }
 }
 
+fn is_unity_lifecycle_decl(trimmed: &str, name: &str) -> bool {
+    let needle = format!("void {name}(");
+    let Some((_, tail)) = trimmed.split_once(&needle) else {
+        return false;
+    };
+    let Some((params, _)) = tail.split_once(')') else {
+        return false;
+    };
+    params.trim().is_empty()
+}
+
+fn check_csharp_hot_line(
+    rel: &str,
+    line_no: usize,
+    expr: &str,
+    is_variable_update: bool,
+    findings: &mut Vec<Value>,
+) {
+    if contains_marker(expr, "GameObject.Find(")
+        || contains_marker(expr, "GameObject.FindWithTag(")
+        || contains_marker(expr, "GameObject.FindGameObjectsWithTag(")
+        || contains_marker(expr, "FindObjectOfType<")
+        || contains_marker(expr, "FindObjectsOfType<")
+        || contains_marker(expr, "FindFirstObjectByType<")
+        || contains_marker(expr, "FindAnyObjectByType<")
+        || contains_marker(expr, "FindObjectsByType<")
+    {
+        push_finding(
+            findings,
+            "unity-hot-loop-find",
+            "error",
+            rel,
+            line_no,
+            "Scene lookup (Find/FindObjectOfType/FindFirstObjectByType) inside Update/FixedUpdate/LateUpdate causes spikes",
+        );
+    }
+    if contains_marker(expr, "GetComponent<")
+        || contains_marker(expr, "GetComponent(")
+        || contains_marker(expr, "Camera.main")
+    {
+        push_finding(
+            findings,
+            "unity-hot-loop-lookup",
+            "error",
+            rel,
+            line_no,
+            "GetComponent/Camera.main inside Update/FixedUpdate/LateUpdate causes repeated lookup overhead; cache in Awake/Start",
+        );
+    }
+    if contains_marker(expr, "Debug.Log(") {
+        push_finding(
+            findings,
+            "hot-loop-log",
+            "warning",
+            rel,
+            line_no,
+            "Debug.Log() inside Update/FixedUpdate/LateUpdate allocates garbage every frame",
+        );
+    }
+    if is_variable_update && expr.contains("position +=") && !expr.contains("deltaTime") {
+        push_finding(
+            findings,
+            "fps-dependent-motion",
+            "error",
+            rel,
+            line_no,
+            "Position update in Update/LateUpdate without Time.deltaTime is frame-rate dependent",
+        );
+    }
+}
+
 fn check_csharp(rel: &str, text: &str, findings: &mut Vec<Value>) {
     let uses_new_input = text.contains("UnityEngine.InputSystem");
     let mut in_update = false;
@@ -166,9 +265,14 @@ fn check_csharp(rel: &str, text: &str, findings: &mut Vec<Value>) {
             continue;
         }
         if uses_new_input
-            && (trimmed.contains("Input.GetAxis")
-                || trimmed.contains("Input.GetKey")
-                || trimmed.contains("Input.GetButton"))
+            && (contains_marker(trimmed, "Input.GetAxis")
+                || contains_marker(trimmed, "Input.GetAxisRaw")
+                || contains_marker(trimmed, "Input.GetKey")
+                || contains_marker(trimmed, "Input.GetKeyDown")
+                || contains_marker(trimmed, "Input.GetKeyUp")
+                || contains_marker(trimmed, "Input.GetButton")
+                || contains_marker(trimmed, "Input.GetButtonDown")
+                || contains_marker(trimmed, "Input.GetButtonUp"))
         {
             push_finding(
                 findings,
@@ -179,63 +283,34 @@ fn check_csharp(rel: &str, text: &str, findings: &mut Vec<Value>) {
                 "Mixing legacy Input.* with UnityEngine.InputSystem in the same script",
             );
         }
-        let single_line_decl =
-            !trimmed.contains('{') && (trimmed.contains("=>") || trimmed.ends_with(';'));
-        if trimmed.contains("void Update(") {
-            if !single_line_decl {
+        let is_var_decl = is_unity_lifecycle_decl(trimmed, "Update")
+            || is_unity_lifecycle_decl(trimmed, "LateUpdate");
+        let is_fixed_decl = is_unity_lifecycle_decl(trimmed, "FixedUpdate");
+        let expr_body = !trimmed.contains('{') && trimmed.contains("=>");
+        let single_line_decl = !trimmed.contains('{') && (expr_body || trimmed.ends_with(';'));
+        if is_var_decl {
+            if expr_body {
+                if let Some((_, body)) = trimmed.split_once("=>") {
+                    check_csharp_hot_line(rel, line_no, body, true, findings);
+                }
+            } else if !single_line_decl && !in_update && !in_fixed {
                 in_update = true;
                 in_fixed = false;
                 loop_depth = Some(brace_depth);
             }
-        } else if trimmed.contains("void FixedUpdate(") && !single_line_decl {
-            in_fixed = true;
-            in_update = false;
-            loop_depth = Some(brace_depth);
+        } else if is_fixed_decl {
+            if expr_body {
+                if let Some((_, body)) = trimmed.split_once("=>") {
+                    check_csharp_hot_line(rel, line_no, body, false, findings);
+                }
+            } else if !single_line_decl && !in_update && !in_fixed {
+                in_fixed = true;
+                in_update = false;
+                loop_depth = Some(brace_depth);
+            }
         }
         if in_update || in_fixed {
-            if trimmed.contains("GameObject.Find(") || trimmed.contains("FindObjectOfType<") {
-                push_finding(
-                    findings,
-                    "unity-hot-loop-find",
-                    "error",
-                    rel,
-                    line_no,
-                    "Scene lookup (Find/FindObjectOfType) inside Update/FixedUpdate causes spikes",
-                );
-            }
-            if contains_marker(trimmed, "GetComponent<")
-                || contains_marker(trimmed, "GetComponent(")
-                || contains_marker(trimmed, "Camera.main")
-            {
-                push_finding(
-                    findings,
-                    "unity-hot-loop-lookup",
-                    "error",
-                    rel,
-                    line_no,
-                    "GetComponent/Camera.main inside Update/FixedUpdate causes repeated lookup overhead; cache in Awake/Start",
-                );
-            }
-            if trimmed.contains("Debug.Log(") {
-                push_finding(
-                    findings,
-                    "hot-loop-log",
-                    "warning",
-                    rel,
-                    line_no,
-                    "Debug.Log() inside Update/FixedUpdate allocates garbage every frame",
-                );
-            }
-            if in_update && trimmed.contains("position +=") && !trimmed.contains("deltaTime") {
-                push_finding(
-                    findings,
-                    "fps-dependent-motion",
-                    "error",
-                    rel,
-                    line_no,
-                    "Position update in Update() without Time.deltaTime is frame-rate dependent",
-                );
-            }
+            check_csharp_hot_line(rel, line_no, trimmed, in_update, findings);
         }
         for ch in trimmed.chars() {
             match ch {
@@ -258,12 +333,16 @@ fn raf_callback_names(code: &str) -> std::collections::BTreeSet<String> {
     let mut names = std::collections::BTreeSet::new();
     let mut rest = code;
     while let Some((_, tail)) = rest.split_once("requestAnimationFrame(") {
-        let arg = tail
-            .trim_start()
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '$')
-            .next()
-            .unwrap_or("");
-        if !arg.is_empty() && arg != "function" {
+        let trimmed = tail.trim_start();
+        let trimmed = trimmed.strip_prefix("this.").unwrap_or(trimmed);
+        let ident_len = trimmed
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '$')
+            .unwrap_or(trimmed.len());
+        let arg = &trimmed[..ident_len];
+        let after = trimmed[ident_len..].trim_start();
+        // Only treat direct callback identifiers like `requestAnimationFrame(step)` or
+        // `requestAnimationFrame(this.step)`, never arrow parameters like `t => step(t)`.
+        if !arg.is_empty() && arg != "function" && after.starts_with(')') {
             names.insert(arg.to_owned());
         }
         rest = tail;
@@ -282,9 +361,12 @@ fn declares_raf_loop(trimmed: &str, raf_names: &std::collections::BTreeSet<Strin
         let fn_pat = format!("function {name}(");
         let const_pat = format!("{name} =");
         let const_pat_tight = format!("{name}=");
-        if trimmed.contains(&fn_pat)
-            || ((trimmed.contains(&const_pat) || trimmed.contains(&const_pat_tight))
+        let method_pat = format!("{name}(");
+        if contains_marker(trimmed, &fn_pat)
+            || ((contains_marker(trimmed, &const_pat)
+                || contains_marker(trimmed, &const_pat_tight))
                 && (trimmed.contains("=>") || trimmed.contains("function")))
+            || (trimmed.starts_with(&method_pat) && !trimmed.ends_with(';'))
         {
             return true;
         }
@@ -308,16 +390,25 @@ fn is_web_update_decl(trimmed: &str) -> bool {
             s = rest.trim_start();
         }
     }
+    if s.starts_with("update:")
+        && (s.contains("function") || s.contains("=>"))
+        && !trimmed.ends_with(';')
+    {
+        return true;
+    }
     s.starts_with("update(")
         && !trimmed.ends_with(';')
+        && !s.contains(").")
         && (trimmed.contains('{')
             || trimmed.starts_with("function ")
-            || trimmed.starts_with("async function "))
+            || trimmed.starts_with("async function ")
+            || trimmed.ends_with(')'))
 }
 
 fn check_web_script(rel: &str, code: &str, findings: &mut Vec<Value>) {
     let raf_names = raf_callback_names(code);
     let mut in_loop = false;
+    let mut pending_loop_brace = false;
     let mut brace_depth: i32 = 0;
     let mut loop_depth: Option<i32> = None;
 
@@ -326,6 +417,13 @@ fn check_web_script(rel: &str, code: &str, findings: &mut Vec<Value>) {
         let trimmed = raw.trim();
         if trimmed.is_empty() || trimmed.starts_with("//") {
             continue;
+        }
+        if pending_loop_brace {
+            if trimmed.starts_with('{') {
+                in_loop = true;
+                loop_depth = Some(brace_depth);
+            }
+            pending_loop_brace = false;
         }
         let is_on_update = contains_marker(trimmed, "onUpdate(")
             && (trimmed.contains("=>") || trimmed.contains("function"));
@@ -365,9 +463,13 @@ fn check_web_script(rel: &str, code: &str, findings: &mut Vec<Value>) {
             }
             continue;
         }
-        if is_update_decl || is_on_update || is_raf_loop {
-            in_loop = true;
-            loop_depth = Some(brace_depth);
+        if !in_loop && (is_update_decl || is_on_update || is_raf_loop) {
+            if trimmed.contains('{') {
+                in_loop = true;
+                loop_depth = Some(brace_depth);
+            } else {
+                pending_loop_brace = true;
+            }
         }
         if in_loop && trimmed.contains("console.log(") {
             push_finding(
@@ -509,7 +611,12 @@ pub fn scan_slop(root: &Path) -> io::Result<Value> {
                 }
                 continue;
             }
-            let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
+            let ext_lc = path
+                .extension()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let ext = ext_lc.as_str();
             if !matches!(ext, "gd" | "cs" | "ts" | "js" | "tsx" | "mjs" | "rs") {
                 continue;
             }
@@ -517,13 +624,13 @@ pub fn scan_slop(root: &Path) -> io::Result<Value> {
                 oversized += 1;
                 continue;
             }
-            let (text, _) = read_text_lossy(&path)?;
+            let (text, _) = walk::read_bounded_lossy_flagged(&path, 4_000_000, &rel)?;
             scripts += 1;
             match ext {
                 "gd" => check_gdscript(&rel, &text, &mut findings),
-                "cs" => check_csharp(&rel, &lex_strip(&text, false).1, &mut findings),
+                "cs" => check_csharp(&rel, &lex_strip_lang(&text, false, false).1, &mut findings),
                 "rs" => check_rust_bevy(&rel, &text, &mut findings),
-                _ => check_web_script(&rel, &lex_strip(&text, false).1, &mut findings),
+                _ => check_web_script(&rel, &lex_strip_lang(&text, false, true).1, &mut findings),
             }
         }
     }

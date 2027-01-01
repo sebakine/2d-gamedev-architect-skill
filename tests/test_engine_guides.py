@@ -35,4 +35,7 @@ class EngineGuides(unittest.TestCase):
                                               input=(json.dumps(request) + "\n").encode())
                 content, = json.loads(raw)["result"]["contents"]
                 self.assertEqual(content["uri"], uri)
-                self.assertEqual(content["text"], path.read_text(encoding="utf8"))
+                self.assertEqual(
+                    content["text"].replace("\r\n", "\n"),
+                    path.read_text(encoding="utf8").replace("\r\n", "\n"),
+                )

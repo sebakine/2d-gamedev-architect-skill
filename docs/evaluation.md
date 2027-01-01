@@ -61,22 +61,22 @@ Scored `Pass (1.0)`, `Partial (0.5)` or `Fail (0.0)` strictly on observable resp
 
 ## 4. Controlled 3-Way & Blind Evaluations (`v1.5.0`)
 
-To validate whether GDA genuinely helps real creators without self-deception, we ran controlled isolated evaluations across **3 user profiles** using the same model (`gemini-4-neon-xhigh`, `0` out-of-workspace reads/writes verified by transcript logs across every session) comparing **Control (No GDA)**, **GDA Original (`1d30d57`)**, **GDA Optimized (context & default-to-chat overhaul)**, and **GDA Stage 5** (minimal `gda init`, HTML5 Canvas `requestAnimationFrame` slop, HTML `<script src>` analysis, beginner `file://` express craft, and ADR-oriented design prose).
+To validate whether GDA genuinely helps real creators without self-deception, we ran controlled isolated evaluations across **3 user profiles** using the same frontier coding model (`0` out-of-workspace reads/writes verified by transcript logs across every session) comparing **Control (No GDA)**, **GDA Original (`1d30d57`)**, **GDA Optimized (context & default-to-chat overhaul)**, and **GDA v1.5.0** (minimal `gda init`, HTML5 Canvas `requestAnimationFrame` slop, HTML `<script src>` analysis, beginner `file://` express craft, and ADR-oriented design prose).
 
 ### 4.1 Blind Human Design Review (`S1` — Spanish 2.5D Bevy Boomer Shooter)
 - **Result:** In a blind, redacted human review (`0` tool/brand identifiers visible), **Control (`Y`) beat Pre-Optimization GDA (`X`)** (`9` turns / `403k` total input vs `16` turns / `741k` total input / `3` phase modules loaded).
-- **Root cause:** Pre-optimization GDA pushed terse template checklists over human, explanatory yet technical prose with Architectural Decision Records (*why X over Y*) and concrete folder/file structure. This finding directly drove the `SKILL.md` single-module tightening and the Stage 5 update to `modules/01-discovery-gdd.md`.
+- **Root cause:** Pre-optimization GDA pushed terse template checklists over human, explanatory yet technical prose with Architectural Decision Records (*why X over Y*) and concrete folder/file structure. This finding directly drove the `SKILL.md` single-module tightening and the `v1.5.0` update to `modules/01-discovery-gdd.md`.
 
 ### 4.2 Beginner Time-to-First-Playable 4-Way Progression (*"gato salta entre tejados en <10 min"*)
 
-| Metric | Control (No GDA) | GDA Original | GDA Optimized | GDA Stage 5 |
+| Metric | Control (No GDA) | GDA Original | GDA Optimized | GDA v1.5.0 |
 |---|---:|---:|---:|---:|
 | Launch UX on PC | Double-click `file://` | Double-click `file://` | Terminal `npm run dev` | **Double-click `file://` (0 terminal)** |
 | Wall time / Turns | `5.2 m` / `16` | `26.0 m` / `56` | `11.4 m` / `43` (`-56.1%` time) | **`12.0 m` / `43`** (`-53.8%` time) |
 | Total input (`fresh + cache`) | `847k` | `5.42M` | `2.77M` (`-48.8%`) | **`2.86M`** (`-47.2%` vs Original) |
 | Authored files / Docs | `7` / `1` | `57` / `10` | `33` / `6` | **`15` / `1`** (`-74%` files, `-90%` docs) |
 | Directories (empty) | `1` (`0` empty) | `26` | `30` (`16` empty via old `init`) | **`3` (`0` empty)** |
-| `gda slop` / `gda analyze --strict` | `0` / `2` (`1,414`-line `game.js`) | `0` / `0` (`18` scripts) | `0` / `2` *(orphan FP fixed in Stage 5)* | **`0` / `0`** (`9` modular scripts) |
+| `gda slop` / `gda analyze --strict` | `0` / `2` (`1,414`-line `game.js`) | `0` / `0` (`18` scripts) | `0` / `2` *(orphan FP fixed in v1.5.0)* | **`0` / `0`** (`9` modular scripts) |
 | Verified Chrome visual QA | None (flat boxes) | Yes (illustrated 2D) | Yes (flat vector) | **Yes (`file://`, 4 shots, 3 self-caught visual fixes)** |
 
 ### 4.3 Un-Hinted Hidden-Bug Diagnosis 3-Way (`D1`–`D3`, 9 Isolated Sessions, ZERO Hints)
@@ -105,6 +105,6 @@ Notable per-scenario result: on **`D1` (Godot 4)**, **GDA Optimized outperformed
 
 ## 5. Disclosed Limits & Unverified Scope
 
-1. **Single model family & sandboxed shell network:** The Stage 1–5 live agent runs executed on one model family (`gemini-4-neon-xhigh`) via isolated native subagents because `claude -p` was network-blocked (`ECONNREFUSED`) inside the local shell sandbox; cross-provider replication on Claude Code, Codex and Cursor outside restricted networks remains pending.
+1. **Single model family & offline evaluation environment:** The `v1.5.0` live agent runs executed on one frontier model family via isolated subagents inside a network-restricted evaluation environment without live third-party CLI API access; cross-provider replication on Claude Code, Codex and Cursor outside restricted networks remains pending.
 2. **Hosted multi-OS runners:** Local Windows x64 (`tools/quality.py` 13/13, Playwright browser E2E, OSV audit, Godot 4.7.2 Vulkan, Bevy 0.17.3 Vulkan) passed; hosted GitHub Actions Linux/Windows/macOS runs require CI execution after push.
 3. **Unverified environments:** Unity Editor runtime execution, physical Android/iOS devices, live speaker audio listening and long-term human playtesting remain unverified on this machine.

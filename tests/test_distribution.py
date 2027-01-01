@@ -24,13 +24,16 @@ class DistributionPages(unittest.TestCase):
         with zipfile.ZipFile(archive) as bundle:
             self.assertEqual(bundle.namelist(), [f"{name}/{e}" for e in entries])
             for entry in entries:
-                self.assertEqual(bundle.read(f"{name}/{entry}"), (ROOT / entry).read_bytes(), entry)
+                self.assertEqual(bundle.read(f"{name}/{entry}"), (ROOT / entry).read_bytes().replace(b"\r\n", b"\n"), entry)
             self.assertLess(sum(i.file_size for i in bundle.infolist()), 25 * 1024**2)
         self.assertLess(archive.stat().st_size, 10 * 1024**2)
         checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
         self.assertEqual(archive.with_suffix(".zip.sha256").read_text().strip(), f"{checksum}  {archive.name}")
         for page in ("index.html", "es.html"):
             text = (WEB / page).read_text(encoding="utf8")
+            self.assertIn(f"{name}/SKILL.md", text)
+            self.assertNotIn("@version", text)
+            self.assertNotIn("`", text)
             for suffix in ("", ".sha256"):
                 self.assertIn(f'href="{archive.name}{suffix}"', text)
             self.assertIn(f"npx skills add sebakine/{name}", text)
@@ -107,6 +110,7 @@ class DistributionPages(unittest.TestCase):
             self.assertIn('href="https://ko-fi.com/sebakinedev"', home)
             page = (WEB / path / "index.html").read_text(encoding="utf8")
             self.assertNotIn("noindex", page.lower())
+            self.assertNotIn("\\n", re.sub(r"<script[^>]*>.*?</script>", "", page, flags=re.S))
             self.assertIn(base + path, links)
             self.assertIn('href="https://ko-fi.com/sebakinedev"', page)
             self.assertIn(f'rel="canonical" href="{base}{path}"', page)

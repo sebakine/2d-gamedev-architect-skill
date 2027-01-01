@@ -18,4 +18,4 @@
 
 ## Next milestones (`v1.6.0+`)
 - **v1.6.0 — Simplification, Craft Depth & `GDA Rescue`:** Consolidate `29 → 12–14` routes (with transition aliases), slim MCP discovery metadata (`-72%`), split the 6 Rust modules `>500` lines (`gda analyze src --strict` green in CI), rebuild `src/intent.rs`, deepen animation/camera/enemy AI/audio mix/UX craft, add rendered-screenshot checks (`gda assets --capture/--diff`) and `Mode=learn`, and run clean 2-session + `s4-ai-monolith-rescue` benchmarks across Claude Code, Codex, Antigravity, and Cursor.
-- **v1.7.0+:** Cross-engine JSONL `GDA Playtest`, runtime verification in **Unity Editor** and physical mobile hardware, and Claude Directory refresh once the active `v1.3.5` appeal concludes.
+- **v1.7.0+:** Cross-engine JSONL `GDA Playtest`, runtime verification in **Unity Editor** and physical mobile hardware, and refreshed Claude Directory packaging on its independent review track.

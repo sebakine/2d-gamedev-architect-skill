@@ -51,7 +51,7 @@ fn check_conflicting_markers(root: &Path, engine: &str) -> Result<(), String> {
             .get("Engine")
             .map(String::as_str)
             .unwrap_or("undecided");
-        if current != engine {
+        if current != "undecided" && current != engine {
             return Err(format!(
                 "Resolve Engine={current} in existing docs/STATE.md before initializing {engine}"
             ));

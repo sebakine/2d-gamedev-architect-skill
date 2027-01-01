@@ -80,7 +80,7 @@ def render(slug, item, lang, url, repo, download, image):
         kind = tr('AI coding agent', 'Asistente de IA')
         setup = tr('From the standalone ZIP, place all 13 folders side by side in the project directory below. Open a fresh session. Check for this file before asking for changes.',
                    'Copia las 13 carpetas del ZIP independiente al mismo nivel en la ruta del proyecto indicada abajo. Abre una sesión nueva. Comprueba este archivo antes de pedir cambios.')
-        detail = f'<p>{setup}</p><code>{item["destination"]}/gda/SKILL.md</code>'
+        detail = f'<p>{setup}</p><code>{escape(item["destination"])}/gda/SKILL.md</code>'
         if slug == 'gemini-cli':
             detail += '<pre><code>gemini skills list</code></pre><p>' + tr(
                 'Run this in a terminal at the game root. If you only have Gemini web, try the prompt as a design exercise and paste the resulting brief into Gemini CLI later.',
@@ -117,17 +117,22 @@ def render(slug, item, lang, url, repo, download, image):
 <link rel="icon" href="{root}assets/branding/gda.svg">
 <link rel="stylesheet" href="{root}style.css">
 <meta property="og:type" content="article">
+<meta property="og:site_name" content="2D GameDev Architect">
+<meta property="og:locale" content="{'es_ES' if es else 'en_US'}">
 <meta property="og:title" content="{escape(title)}">
 <meta property="og:url" content="{canonical}">
 <meta property="og:description" content="{escape(info['answer'])}">
 <meta property="og:image" content="{image}">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{json.dumps(schema, ensure_ascii=False).replace('<', '&lt;')}</script>
+<meta name="twitter:title" content="{escape(title)}">
+<meta name="twitter:description" content="{escape(info['answer'])}">
+<meta name="twitter:image" content="{image}">
+<script type="application/ld+json">{json.dumps(schema, ensure_ascii=False).replace('<', '\\u003c')}</script>
 </head>
 <body class="handbook">
 <a class="skip" href="#main">{tr('Skip to guide','Ir a la guía')}</a>
-<header class="topbar"><nav class="wrap">
-<a class="brand" href="{home}"><img src="{root}assets/branding/gda.svg" width="32" height="32" alt="GDA"><span>2D GameDev Architect</span></a>
+<header class="topbar"><nav class="wrap" aria-label="{tr('Guide navigation','Navegación de la guía')}">
+<a class="brand" href="{home}"><img src="{root}assets/branding/gda.svg" width="32" height="32" alt=""><span>2D GameDev Architect</span></a>
 <a href="{home}#guides">{tr('All guides','Todas las guías')}</a>
 <a id="lang" hreflang="{tr('es','en')}" href="{root}{other}">{tr('Español','English')}</a>
 </nav></header>
@@ -145,7 +150,7 @@ def render(slug, item, lang, url, repo, download, image):
 <div class="guide-prompt">
 <h2>{tr('Prompt for both trials','Prompt para ambas pruebas') if slug == 'benchmarks' else tr('Ask GDA','Pídeselo a GDA')}</h2>
 <blockquote>{escape(info['prompt'])}</blockquote>
-<button class="ghost" id="copy" hidden>{tr('Copy prompt','Copiar prompt')}</button>
+<button type="button" class="ghost" id="copy" hidden>{tr('Copy prompt','Copiar prompt')}</button>
 <span role="status"></span>
 </div>
 <h2>{tr('How to tell it worked','Cómo saber si funcionó')}</h2>
@@ -154,14 +159,14 @@ def render(slug, item, lang, url, repo, download, image):
 <aside>
 <h2>{tr('Project setup','Preparación') if 'destination' in item else tr('Results in seconds and turns','Resultados en segundos y turnos') if slug == 'benchmarks' else tr('Reference example','Ejemplo de referencia')}</h2>
 {detail}
-<p><a class="link" href="{source}">{reference} ↗</a></p>
+<p><a class="link" href="{escape(source)}">{reference} ↗</a></p>
 <hr>
 <p>{tr('Use the same prompt with and without GDA. Keep the control workspace free of skills.', 'Usa el mismo prompt con y sin GDA. Mantén el proyecto de control libre de skills.') if slug == 'benchmarks' else introduction}</p>
 <p><a class="link" href="{root}{route('beginners' if slug == 'benchmarks' else 'benchmarks', lang)}">{tr('Try a PNG and WAV check','Prueba con PNG y WAV') if slug == 'benchmarks' else tr('Compare debugging with and without GDA','Compara la depuración con y sin GDA')}</a></p>
 <p><a class="link" href="{home}#install">{tr('Install GDA','Instala GDA')}</a> · <a class="link" href="{download}">{tr('Download ZIP','Descargar ZIP')}</a></p>
 <p><a class="link" href="{repo}/blob/main/docs/VERSION-SUPPORT.md">{tr('Tested versions and limits','Versiones probadas y límites')}</a></p>
 </aside></div>
-<a class="guide-next" href="{root}{route(related, lang)}"><span class="eyebrow">{tr('Related guide','Guía relacionada')} / {target['name']}</span><strong>{escape(target[lang]['title'])} →</strong></a>
+<a class="guide-next" href="{root}{route(related, lang)}"><span class="eyebrow">{tr('Related guide','Guía relacionada')} / {escape(target['name'])}</span><strong>{escape(target[lang]['title'])} →</strong></a>
 </article>
 </main>
 <footer class="wrap"><a href="{repo}">2D GameDev Architect · sebakine / GitHub ↗</a><a class="coffee" href="https://ko-fi.com/sebakinedev" rel="noopener noreferrer"><span>Ko-fi</span>{tr('Support GDA','Apoya GDA')}</a></footer>
@@ -171,6 +176,7 @@ const quote = document.querySelector('blockquote');
 button.hidden = false;
 button.onclick = async () => {{
   const status = document.querySelector('[role=status]');
+  status.textContent = "";
   try {{
     await navigator.clipboard.writeText(quote.textContent);
     status.textContent = "{tr('Copied','Copiado')}";

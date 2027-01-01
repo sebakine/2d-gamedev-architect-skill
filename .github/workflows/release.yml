@@ -58,8 +58,15 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gda-candidate-${{ matrix.name }}
+          path: dist/candidate/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload native quality diagnostics
+        if: matrix.cross_target == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gda-diagnostics-${{ matrix.name }}
           path: |
-            dist/candidate/
             dist/quality/summary.json
             dist/evaluation.json
           if-no-files-found: warn

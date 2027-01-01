@@ -9,8 +9,6 @@ import tempfile
 import time
 from pathlib import Path
 
-import tiktoken
-
 if __package__:
     from . import context_cost
 else:
@@ -75,6 +73,7 @@ def routing(root):
 
 
 def context():
+    import tiktoken
     codec = tiktoken.get_encoding("o200k_base")
 
     def count(name):
@@ -134,6 +133,7 @@ def safety(root):
 
 
 if __name__ == "__main__":
+    import tiktoken
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         report = {"version": subprocess.check_output([CLI, "--version"], timeout=15).decode().strip(),

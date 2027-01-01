@@ -16,39 +16,75 @@ def initial_state(engine: str) -> str:
     )
 
 
+def has_local_js(root: Path) -> bool:
+    for sub in ("", "src", "js", "scripts"):
+        directory = root / sub if sub else root
+        if not directory.is_dir():
+            continue
+        for entry in directory.iterdir():
+            if entry.is_file() and entry.suffix.lower() in {".js", ".mjs", ".ts"}:
+                return True
+    return False
+
+
 def validate_engine(root: Path, engine: str) -> None:
     markers = {"godot": "project.godot", "unity": "ProjectSettings/ProjectVersion.txt"}
+    detected_any = False
     for detected, marker in markers.items():
-        if detected != engine and (root / marker).is_file():
-            raise ValueError(f"Found {marker}, refusing mixed engines")
+        if (root / marker).is_file():
+            detected_any = True
+            if detected != engine:
+                raise ValueError(f"Found {marker}, refusing mixed engines")
     package = root / "package.json"
     if package.is_file():
         if package.resolve() != package:
             raise ValueError("Expected a local package.json")
-        pkg = json.loads(package.read_text(encoding="utf-8-sig"))
-        if not isinstance(pkg, dict):
-            raise ValueError("Expected an object in package.json")
-        web = {name for key in ("dependencies", "devDependencies")
-               if isinstance(pkg.get(key), dict) for name in ("phaser", "kaplay")
-               if isinstance(pkg[key].get(name), str)}
-        if len(web) > 1 or (web and engine != "web"):
-            raise ValueError("Conflicting game engines in package.json")
+        try:
+            pkg = json.loads(package.read_text(encoding="utf-8-sig"))
+        except json.JSONDecodeError:
+            pkg = {}
+        if isinstance(pkg, dict):
+            web = {name for key in ("dependencies", "devDependencies")
+                   if isinstance(pkg.get(key), dict) for name in ("phaser", "kaplay")
+                   if isinstance(pkg[key].get(name), str)}
+            if web:
+                detected_any = True
+            if len(web) > 1 or (web and engine != "web"):
+                raise ValueError("Conflicting game engines in package.json")
     cargo = root / "Cargo.toml"
-    if engine != "bevy" and cargo.is_file():
+    if cargo.is_file():
         in_deps = False
+        has_bevy = False
         for line in cargo.read_text(encoding="utf-8-sig").splitlines():
-            text = line.strip()
-            if text.startswith("["):
-                in_deps = text in {"[dependencies]", "[workspace.dependencies]"}
-            elif in_deps and text.startswith(("bevy ", "bevy=", "bevy.")):
+            text = line.split("#", 1)[0].strip()
+            if text.startswith("[") and text.endswith("]"):
+                section = text[1:-1].strip()
+                if section in {"dependencies.bevy", "workspace.dependencies.bevy"} or section.endswith(".dependencies.bevy"):
+                    has_bevy = True
+                    break
+                in_deps = section in {"dependencies", "workspace.dependencies"} or section.endswith(".dependencies")
+            elif in_deps and text.startswith("bevy") and (len(text) == 4 or text[4] in " \t=."):
+                has_bevy = True
+                break
+        if has_bevy:
+            detected_any = True
+            if engine != "bevy":
                 raise ValueError("Found Cargo.toml with bevy, refusing mixed engines")
+    if not detected_any:
+        index_html = root / "index.html"
+        if index_html.is_file() and index_html.resolve() == index_html:
+            html_lower = index_html.read_text(encoding="utf-8-sig", errors="replace").lower()
+            if "<canvas" in html_lower and ("<script" in html_lower or has_local_js(root)):
+                if engine != "web":
+                    raise ValueError("Found index.html HTML5 Canvas game, refusing mixed engines")
     state = root / "docs/STATE.md"
     if state.is_file():
         lines = state.read_text(encoding="utf-8-sig").splitlines()
         engines = [line.partition("=")[2].strip().lower() for line in lines
                    if line.startswith("Engine=")]
         aliases = {"phaser": "web", "kaplay": "web", "godot 4": "godot"}
-        if [aliases.get(value, value) for value in engines] != [engine]:
+        normalized = [aliases.get(value, value) for value in engines]
+        if normalized not in ([engine], ["undecided"]):
             raise ValueError("Resolve Engine in existing docs/STATE.md before initialization")
 
 
@@ -75,7 +111,8 @@ def starter_files(engine: str, layered: bool = False) -> dict[str, str]:
 
 
 def initialize(root: Path, engine: str, layered: bool = False) -> int:
-    if root == SKILL:
+    root = root.expanduser().resolve()
+    if root == SKILL or SKILL in root.parents:
         raise ValueError("Choose a game directory outside the skill root")
     files = starter_files(engine, layered=layered)
     directories = {Path(name).parent for name in files}

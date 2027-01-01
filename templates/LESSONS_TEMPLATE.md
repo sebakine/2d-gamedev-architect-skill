@@ -4,4 +4,4 @@ Read this file before implementing, refactoring or debugging. Append one concise
 
 | ID | Area | Symptom | Root Cause | Verified Fix | Prevention Rule |
 |---|---|---|---|---|---|
-| L-001 | example | Headless test reads nil `@onready` node | Scene instantiated inside `SceneTree._init()` before ready pass | Instantiate inside `_initialize()` via `call_deferred()` | Always defer scene instantiation in Godot headless test scripts |
+<!-- Example: | L-001 | movement | Double jump triggers on wall contact | Ground check accepted side normals | Filter normal.y < -0.7 | Add slope/wall regression check before changing floor detection | -->

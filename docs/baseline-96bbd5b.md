@@ -33,7 +33,7 @@ Runtime dependency inventory from `cargo tree --locked`. Direct dependencies are
 
 On an isolated import of Aether Sanctum, Godot 4.7.2 passed all five headless suites. Verbose teardown reported six leaked audio instances and two retained resources, land.wav and damage.wav. Reproduce with the command in TESTING.md plus --verbose. Check playback shutdown and deferred scene cleanup before declaring a leak during gameplay. Static validate, strict slop and strict analyze returned success. No visual or mobile test was performed.
 
-The following 21 PNGs, 12 WAVs and 3 shaders are identified by SHA-256 relative to showcase/godot-aether-sanctum. The project lessons describe cutouts, Sobel normal maps and layered audio. No separate chain of rights for the source material was established in this audit. Confirm authorship, source terms and permission to redistribute before using these assets in a commercial kit. A file digest is not proof of rights.
+The following 21 PNGs, 12 WAVs and 3 shaders are identified by SHA-256 relative to showcase/godot-aether-sanctum for integrity tracking. Usage terms for showcase projects are governed separately by `showcase/LICENSE-SHOWCASE.md`; file digests verify integrity only and do not grant commercial redistribution rights.
 
 | File | SHA-256 |
 |---|---|

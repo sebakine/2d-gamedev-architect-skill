@@ -3,6 +3,7 @@
   "codex": ".agents/skills",
   "cursor": ".cursor/skills",
   "windsurf": ".windsurf/skills",
+  "gemini": ".gemini/skills",
   "antigravity": ".agents/skills",
   "generic": "skills"
 }

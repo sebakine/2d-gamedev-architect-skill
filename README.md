@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/branding/gda.svg" width="72" alt="GDA">
+<img src="assets/atlas/companions.webp" width="142" alt="Brasa + Lumen">
 <h1>2D GameDev Architect (GDA)</h1>
-<strong>Open-source AI Coding Agent Skill for 2D &amp; 2.5D Game Development</strong>
+<strong>From an idea to a playable level with your AI coding agent</strong>
 
 [English](README.md) · [Español](README.es.md) · [What GDA Does](#workflow) · [Install](#install) · [Showcases](#showcase) · [Benchmarks](docs/evaluation.md) · [29 Routes](docs/commands.md) · [Engine and AI guides](https://sebakine.github.io/2d-gamedev-architect-skill/#guides) · [Web](https://sebakine.github.io/2d-gamedev-architect-skill/)
 
@@ -12,7 +12,7 @@
 
 </div>
 
-![GameDev Architect pixel-art studio hero: an indie developer at dual monitors building 2D and 2.5D games alongside a glowing AI companion drone under a twilight sky.](assets/branding/hero-studio.jpg)
+![Brasa and Lumen watching the stars from their workshop above the harbor](assets/atlas/roof.webp)
 
 **2D GameDev Architect (GDA)** is an open-source AI skill by [sebakine](https://github.com/sebakine) for building 2D and 2.5D games in **Godot 4, Unity, Phaser, KAPLAY and Bevy (Rust)**. Start with a [first playable prototype](docs/getting-started.md) in Claude Code, Codex, Antigravity, Cursor or Windsurf. Already have a game? Use the [offline Rust CLI](docs/cli.md) to diagnose code dependencies, sprite transparency and clipped audio.
 
@@ -22,24 +22,36 @@ npx skills add sebakine/2d-gamedev-architect-skill
 
 **First game?** Try “Help me build a one-room game where a light reveals a hidden exit. Give me a default control, a win condition and a way to restart. Ask only what changes the game.” [Try the first-play checklist](https://sebakine.github.io/2d-gamedev-architect-skill/first-play/) · [Compare GDA with an unaided agent](https://sebakine.github.io/2d-gamedev-architect-skill/benchmarks/)
 
+## Three worlds to design
+
+These AI illustrations with custom game interfaces are design studies. The engines below are suggested targets. [See actual game captures](#showcase).
+
+| [Bellfall](assets/atlas/spire.webp) · Godot 4 | [Alpine Relay](assets/atlas/alpine.webp) · Unity | [Below the Tide](assets/atlas/abyss.webp) · Phaser |
+|---|---|---|
+| ![A sword strike deals 48 damage to a clockwork moth](assets/atlas/spire2.webp) | ![Second place at 108 km/h in the Alps](assets/atlas/alpine2.webp) | ![Sonar at 124.6 metres with 80% oxygen](assets/atlas/abyss2.webp) |
+| Make each hit readable. | Show the rival and the next turn. | Keep oxygen and depth in view. |
+
+Select a title for the widescreen composition. Select an image for the phone layout.
+
+### Try a design decision in your game
+
+> Use GDA. I have four hours to prototype a dive. Let me find a ruin with sonar before my oxygen runs out. Plan the smallest version I can play. No code yet.
+
+On `main`, start with a short **Game Brief** in chat. Ask for a **playable milestone** with a time budget and explicit cuts. Once you approve the build, try the boundary case. Does opening the map pause oxygen use? Ask for a **Playtest** to check the result and a **Visual Review** to see whether the warning stays readable on a phone.
+
 <a id="workflow"></a>
-## What GDA does well (and why it keeps improving)
+## How GDA works
 
-Most games built with AI coding assistants hit the same wall: one 1,400-line script doing everything, lost design decisions between chats, flat "AI coder art" rectangles, and subtle bugs nobody catches. **GDA solves that for both complete beginners and experienced developers:**
+GDA selects one of [29 routes](docs/commands.md) for the task at hand. Describe the problem in your own words. The [12 specialist roles](agents) provide design, art, audio, engineering and testing guidance when needed.
 
-- **Clear guidance from idea to playable game:** Speaks plain language with beginners (helping them pick a scope and ship a clean, double-click playable game quickly) while giving experienced engineers Architecture Decision Records (ADRs), modular separation, and minimal diffs.
-- **Anti-coder-art visual, lighting &amp; audio discipline:** Coordinates **12 specialist studio roles** ([agents](agents)) and enforces clean sprite cutouts, lighting/shader hierarchy, 48 kHz audio hygiene, and real rendered screenshot inspection (`Tests ≠ Done`).
-- **Offline Rust CLI + workspace-confined MCP at zero token cost ([CLI](docs/cli.md)):** Unlike plain Markdown skill packs, GDA ships a fast local Rust binary (`#![forbid(unsafe_code)]`, `0` shell spawns; **9 MCP tools, 70 resources, 29 prompts**) that runs unified `gda doctor --full` / `--rescue`, checks circular dependencies, **12 deterministic GameDev AI-slop rules**, fake PNG transparency/alpha halos, clipped/oversized WAVs, and `p50`/`p95`/`p99` frame pacing offline.
-- **Actively maintained &amp; continuously benchmarked ([benchmarks](docs/evaluation.md)):** GDA is a living open-source project in **constant optimization**. We run controlled 3-way A/B evaluations (`No GDA` vs `Original` vs `Optimized`) and blind human reviews that cut GDA's own context usage by **`-37%` to `-49%` vs earlier GDA** (eliminating unsolicited docs and beating unassisted Control in speed and context on Godot binary diagnosis `D1`, while publicly documenting where Control is still faster).
+| When this happens | Try asking |
+|---|---|
+| You have an idea and one weekend | “Pick one mechanic and tell me what to cut so I can finish on Saturday.” |
+| Jumping feels heavy | “Keep the jump height. Change only the descent and show me how to compare both versions.” |
+| Players lose sight of enemies | “Review this screenshot at phone size. What competes with the enemy for attention?” |
+| Damage doubles after restarting | “Reproduce it twice, trace the event listener and propose a reversible change.” |
 
-```mermaid
-flowchart LR
-  Idea["Idea / Bug"] --> Route["Single-phase Router<br/>29 routes · 1 module loaded"]
-  Route --> Studio["12 Studio Specialists<br/>Design · Art · Code · Audio · QA"]
-  Studio --> Memory["Opt-in Project Memory<br/>docs/STATE.md + docs/LESSONS.md"]
-  Memory --> Rust["Offline Rust CLI + MCP<br/>analyze · slop · assets · audio"]
-  Rust --> Gate["Human Approval Gate<br/>Playable visual evidence"]
-```
+The [Rust CLI](docs/cli.md) checks dependencies, sprites, audio and frame times offline. Project memory is optional. If the game cannot run, gameplay remains untested. To learn whether players understand or enjoy a mechanic, watch someone play. [See evaluations and limits](docs/evaluation.md).
 
 <a id="install"></a>
 
@@ -51,12 +63,14 @@ Choose **one** method per project, then open a fresh AI coding session in your g
 
 | Method | Best for | Setup |
 |---|---|---|
-| **`skills.sh` CLI** | Fastest cross-agent terminal install *(preview `--list`; root checkout copies extra repo files — use standalone ZIP or `gda install` for a compact copy)* | `npx skills add sebakine/2d-gamedev-architect-skill` |
+| **`skills.sh` CLI** | Fastest cross-agent terminal install *(preview `--list`; root checkout copies extra repo files — use the compact ZIP or `gda install` for a smaller copy)* | `npx skills add sebakine/2d-gamedev-architect-skill` |
 | **[Compact ZIP](https://sebakine.github.io/2d-gamedev-architect-skill/2d-gamedev-architect-skill.zip)** | Main skill from `main` with bundled roles, without repository extras | [Install with the CLI](docs/installation.md#compact-zip) · [SHA-256](https://sebakine.github.io/2d-gamedev-architect-skill/2d-gamedev-architect-skill.zip.sha256) |
 | **[Claude Official Directory](https://claude.ai/customize/plugins/id/3b3d677e-1a5e-47b3-9bcd-b6aff29e142c%40anthropic-plugin-directory?via=directory)** | Claude Code, Cowork &amp; Claude apps | One-click official plugin listing (independent review cadence) |
 | **[Standalone ZIP (v1.5.0)](https://github.com/sebakine/2d-gamedev-architect-skill/releases/download/v1.5.0/gda-skills-standalone.zip)** | Zero dependencies (no Rust, Python, or Node) | Extract all 13 folders (`gda` + 12 `gda-*`) directly into your agent's skills folder below |
 | **[Rust CLI (v1.5.0)](https://github.com/sebakine/2d-gamedev-architect-skill/releases/tag/v1.5.0)** | Local static audits, MCP &amp; repeatable updates | `gda install --host cursor --root .` |
 | **[GitHub Action (v1.5.0)](https://github.com/marketplace/actions/gda-2d-gamedev-architect-check)** | Run architecture, PNG and WAV checks in CI. [Workflow example](docs/action.md) | `uses: sebakine/2d-gamedev-architect-skill@v1.5.0` |
+
+**For a lightweight install**, extract the compact ZIP into the skills folder below. Check for `2d-gamedev-architect-skill/SKILL.md`. It excludes gallery images and separately licensed showcase projects. The GitHub command can copy both. Use one installation method per project.
 
 | AI Coding Agent | Skills folder for Standalone ZIP | Expected router file | First request |
 |---|---|---|---|
@@ -77,7 +91,7 @@ Use these prompts with the skill from this repository. The offline CLI suggests 
 |---|---|
 | **First Game** · `/pitch` | “I want a first game about catching stars. Suggest one screen and one button. Wait for my approval, then make it playable offline and show me how to retry.” |
 | **Playtest** · `/playtest` | “Test my game from a clean start. Win, lose and restart twice. Tell me what failed and what you couldn't test. Leave the code alone.” |
-| **Game Doctor** · `/doctor` | “Each coin scores twice after a retry. Check the smallest reproduction, find evidence and tell me what to check before editing.” |
+| **Game Doctor** · `/doctor` | “Review my game without editing. Identify the engine, trace how a run resets and tell me which risk to investigate first.” |
 | **Visual Review** · `/review` | “Review my screenshots at phone size. Which cue is hardest to see, where and why? Suggest one fix.” |
 | **Game Feel** · `/juice` | “The jump feels floaty. Compare the same jump before and after one change. Preserve peak height.” |
 | **Safe Iteration** · `/lite` | “Make one reversible change to increase text size. Check that the longest label fits. Tell me exactly how to undo it.” |
