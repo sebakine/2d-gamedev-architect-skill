@@ -47,7 +47,9 @@ fn validate_entries(entries: &[(String, String)]) -> Result<(), String> {
         }
     }
 
-    for line in include_str!("../templates/STATE_TEMPLATE.md").lines() {
+    for line in
+        include_str!("../skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md").lines()
+    {
         let key = line.split_once('=').unwrap().0;
         if !map.contains_key(key) {
             return Err(format!("Missing {key}"));
@@ -162,7 +164,11 @@ pub fn init_state(root: &Path) -> Result<Value, String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    commit(&path, None, include_str!("../templates/STATE_TEMPLATE.md"))?;
+    commit(
+        &path,
+        None,
+        include_str!("../skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md"),
+    )?;
     read_state_json(root)
 }
 

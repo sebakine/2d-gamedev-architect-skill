@@ -42,7 +42,7 @@ The matrix tests use synthetic candidate archives. Hosted evidence requires a se
 
 ## Engine guidance
 
-The [version matrix](docs/VERSION-SUPPORT.md) separates runtime probes from documentation and static fixtures. To reproduce the isolated browser checks with Playwright and Chrome already available, run the following from the repository root.
+The [version matrix](skills/2d-gamedev-architect-skill/docs/VERSION-SUPPORT.md) separates runtime probes from documentation and static fixtures. To reproduce the isolated browser checks with Playwright and Chrome already available, run the following from the repository root.
 
 ```sh
 npm install --prefix dist/f2-web --ignore-scripts --no-audit --no-fund phaser@3.90.0 kaplay@3001.0.19

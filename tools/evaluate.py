@@ -15,9 +15,10 @@ else:
     import context_cost
 
 BASE = Path(__file__).resolve().parents[1]
+SKILL = BASE / "skills/2d-gamedev-architect-skill"
 CLI = BASE / "target/release" / ("gda.exe" if os.name == "nt" else "gda")
-ROUTES = json.loads((BASE / "routes.json").read_text(encoding="utf8"))
-TEMPLATE = (BASE / "templates/STATE_TEMPLATE.md").read_text(encoding="utf8")
+ROUTES = json.loads((SKILL / "routes.json").read_text(encoding="utf8"))
+TEMPLATE = (SKILL / "templates/STATE_TEMPLATE.md").read_text(encoding="utf8")
 
 
 def invoke(root, *args, expected=0):
@@ -77,7 +78,7 @@ def context():
     codec = tiktoken.get_encoding("o200k_base")
 
     def count(name):
-        return len(codec.encode((BASE / name).read_text(encoding="utf8")))
+        return len(codec.encode((SKILL / name).read_text(encoding="utf8")))
 
     common = sum(map(count, ("SKILL.md", "routes.json", "templates/STATE_TEMPLATE.md")))
     modules = {route: count(path) for route, path in ROUTES.items()}

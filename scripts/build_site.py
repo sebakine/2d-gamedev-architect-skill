@@ -18,11 +18,12 @@ if out.exists():
 out.mkdir(parents=True)
 # One installable skill from main, independent of the tagged specialist bundle.
 skill = '2d-gamedev-architect-skill'
+home = base / 'skills' / skill
 archive = out / f'{skill}.zip'
 with zipfile.ZipFile(archive, 'w') as bundle:
     for entry in (base / 'runtime-files.txt').read_text(encoding='utf8').splitlines():
-        source = base / entry
-        if source.resolve().relative_to(base).as_posix() != entry:
+        source = home / entry
+        if source.resolve().relative_to(home).as_posix() != entry:
             raise ValueError(f'Invalid runtime path: {entry}')
         info = zipfile.ZipInfo(f'{skill}/{entry}')
         info.create_system = 3
@@ -31,10 +32,9 @@ with zipfile.ZipFile(archive, 'w') as bundle:
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 archive.with_suffix('.zip.sha256').write_bytes(f'{digest}  {archive.name}\n'.encode('ascii'))
 
-for name in ('style.css', 'site.js', 'night.js'):
+for name in ('style.css', 'site.js', 'night.js', 'sky.js'):
     shutil.copy2(base / 'site' / name, out / name)
 for item in (
-    'routes.json',
     'assets/branding/gda.svg',
     *(f'assets/atlas/{art}.webp' for art in ('roofbg', 'roof2bg', 'rig', 'nap')),
     *(f'assets/atlas/{art}{suffix}.webp' for art in ('roof', 'spire', 'alpine', 'abyss') for suffix in ('', '2')),
@@ -44,10 +44,11 @@ for item in (
 ):
     (out / item).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(base / item, out / item)
+shutil.copy2(home / 'routes.json', out / 'routes.json')
 url = 'https://sebakine.github.io/2d-gamedev-architect-skill/'
 repo = 'https://github.com/sebakine/2d-gamedev-architect-skill'
 version = re.search(r'^version = "([^"]+)"', (base / 'Cargo.toml').read_text(encoding='utf8'), re.M)[1]
-routes = json.loads((base / 'routes.json').read_text(encoding='utf8'))
+routes = json.loads((home / 'routes.json').read_text(encoding='utf8'))
 template = (base / 'site/index.html').read_text(encoding='utf8')
 labels = {
     'en': 'Explore an idea|Plan a milestone|Art and sound|Architecture|Game feel|Narrative|Interface|Regression tests|Security|Set up a game|Resume work|Project diagnosis|Code review|Prototype|Level design|Balance|Performance|Debugging|Playtest|Refactor code|Save system|Export a build|Release checklist|Independent reviews|Compare design and code|Resolve findings|Build audit|Document an existing game|Small changes',
@@ -124,7 +125,7 @@ def build_page(lang: str, filename: str) -> None:
     cards = []
     for route, path in routes.items():
         label = translations[route]
-        cards.append(f'<a href="{repo}/blob/main/{path}">{route}<span>{label}</span></a>')
+        cards.append(f'<a href="{repo}/blob/main/skills/2d-gamedev-architect-skill/{path}">{route}<span>{label}</span></a>')
     page = page.replace('<section id="cards">', '<section id="cards">' + '\n'.join(cards))
     if page.count('<section id="cards">') != 1 or any(page.count(card) != 1 for card in cards) or canonical not in page or '{{' in page:
         raise ValueError(f'Incomplete static guide: {filename}')
@@ -150,8 +151,8 @@ guide_links = '\n'.join(f'- [{title}]({loc})' for loc, title in guides.items())
 Choose /pitch for a new game, /doctor for an existing project and /resume for saved decisions. The optional offline Rust CLI (`#![forbid(unsafe_code)]`, 0 shell spawns) and workspace-confined local MCP server expose 9 tools, 70 resources and 29 prompts in v{version}, including unified `gda doctor --full` / `--rescue`, deterministic dependency/cycle analysis, 12 GameDev AI-slop rules, PNG texture/alpha-halo audits, WAV audio clipping/budget checks and p50/p95/p99 frame pacing.
 
 - [Standalone skill ZIP {version}]({download})
-- [Skill instructions]({repo}/blob/main/SKILL.md)
-- [Engine versions and verification limits]({repo}/blob/main/docs/VERSION-SUPPORT.md)
+- [Skill instructions]({repo}/blob/main/skills/2d-gamedev-architect-skill/SKILL.md)
+- [Engine versions and verification limits]({repo}/blob/main/skills/2d-gamedev-architect-skill/docs/VERSION-SUPPORT.md)
 - [Aether Sanctum reference game (Godot 4 · 2D)]({repo}/tree/main/showcase/godot-aether-sanctum)
 - [Solaris Breach reference game (Bevy 0.17 Rust · 2.5D)]({repo}/tree/main/showcase/bevy-solaris-breach)
 - [Rust CLI and MCP]({repo}/blob/main/docs/cli.md)

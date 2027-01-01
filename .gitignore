@@ -14,6 +14,16 @@ showcase/*/target/
 *.local.json
 *.pem
 *.key
+*.p12
+*.pfx
+credentials.json
+.venv/
+
+# Local assistant settings
+.claude/
+.codex/
+.gemini/
+CLAUDE.local.md
 
 # Private plans, internal conversation roadmaps, scratch & GDA local caches
 .gda-internal/

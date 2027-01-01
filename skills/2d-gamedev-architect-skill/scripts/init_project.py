@@ -112,7 +112,10 @@ def starter_files(engine: str, layered: bool = False) -> dict[str, str]:
 
 def initialize(root: Path, engine: str, layered: bool = False) -> int:
     root = root.expanduser().resolve()
-    if root == SKILL or SKILL in root.parents:
+    # In a GDA checkout, protect the whole repository and not only the nested skill folder.
+    checkout = SKILL.parent.parent
+    protected = checkout if (checkout / "runtime-files.txt").is_file() else SKILL
+    if root == protected or protected in root.parents:
         raise ValueError("Choose a game directory outside the skill root")
     files = starter_files(engine, layered=layered)
     directories = {Path(name).parent for name in files}

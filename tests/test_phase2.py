@@ -12,8 +12,8 @@ import zipfile
 BASE = Path(__file__).resolve().parents[1]
 CANDIDATE = BASE / "dist/candidate"
 MANIFEST_PATH = CANDIDATE / "candidate-manifest.json"
-ROUTES = json.loads((BASE / "routes.json").read_text(encoding="utf8"))
-ROLES = sorted(p.stem for p in (BASE / "agents").glob("*.md"))
+ROUTES = json.loads((BASE / "skills/2d-gamedev-architect-skill/routes.json").read_text(encoding="utf8"))
+ROLES = sorted(p.stem for p in (BASE / "skills/2d-gamedev-architect-skill/agents").glob("*.md"))
 HOST_MANIFESTS = {
     "claude": ".claude-plugin/plugin.json",
     "cursor": ".cursor-plugin/plugin.json",
@@ -81,7 +81,7 @@ class DistributionCandidate(unittest.TestCase):
         for artifact in self.manifest["artifacts"]:
             prefix = {"host-plugin": "skills/gda/", "standalone-skills": "gda/", "cli-archive": ""}[artifact["kind"]]
             with self.subTest(artifact=artifact["name"]), zipfile.ZipFile(CANDIDATE / artifact["name"]) as archive:
-                self.assertEqual(archive.read(prefix + name), (BASE / name).read_bytes())
+                self.assertEqual(archive.read(prefix + name), (BASE / "skills/2d-gamedev-architect-skill" / name).read_bytes())
 
     def test_plugin_zips_clean_extract_and_validate(self):
         expected_skill_dirs = {"gda"} | {f"gda-{role}" for role in ROLES}
@@ -126,6 +126,8 @@ class DistributionCandidate(unittest.TestCase):
                 [claude_bin, "plugin", "validate", str(self.root / "plugin-claude")],
                 capture_output=True,
                 text=True,
+                encoding="utf8",
+                errors="replace",
                 timeout=30,
             )
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)

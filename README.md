@@ -17,7 +17,7 @@
 **2D GameDev Architect (GDA)** is an open-source AI skill by [sebakine](https://github.com/sebakine) for building 2D and 2.5D games in **Godot 4, Unity, Phaser, KAPLAY and Bevy (Rust)**. Start with a [first playable prototype](docs/getting-started.md) in Claude Code, Codex, Antigravity, Cursor or Windsurf. Already have a game? Use the [offline Rust CLI](docs/cli.md) to diagnose code dependencies, sprite transparency and clipped audio.
 
 ```bash
-npx skills add sebakine/2d-gamedev-architect-skill
+npx skills add sebakine/2d-gamedev-architect-skill --skill 2d-gamedev-architect-skill
 ```
 
 **First game?** Try “Help me build a one-room game where a light reveals a hidden exit. Give me a default control, a win condition and a way to restart. Ask only what changes the game.” [Try the first-play checklist](https://sebakine.github.io/2d-gamedev-architect-skill/first-play/) · [Compare GDA with an unaided agent](https://sebakine.github.io/2d-gamedev-architect-skill/benchmarks/)
@@ -42,7 +42,7 @@ On `main`, start with a short **Game Brief** in chat. Ask for a **playable miles
 <a id="workflow"></a>
 ## How GDA works
 
-GDA selects one of [29 routes](docs/commands.md) for the task at hand. Describe the problem in your own words. The [12 specialist roles](agents) provide design, art, audio, engineering and testing guidance when needed.
+GDA selects one of [29 routes](docs/commands.md) for the task at hand. Describe the problem in your own words. The [12 specialist roles](skills/2d-gamedev-architect-skill/agents) provide design, art, audio, engineering and testing guidance when needed.
 
 | When this happens | Try asking |
 |---|---|
@@ -63,7 +63,7 @@ Choose **one** method per project, then open a fresh AI coding session in your g
 
 | Method | Best for | Setup |
 |---|---|---|
-| **`skills.sh` CLI** | Fastest cross-agent terminal install *(preview `--list`; root checkout copies extra repo files — use the compact ZIP or `gda install` for a smaller copy)* | `npx skills add sebakine/2d-gamedev-architect-skill` |
+| **`skills.sh` CLI** | Fastest cross-agent terminal install *(copies one self-contained folder; keep `--skill`, the repository also holds the Claude plugin copy)* | `npx skills add sebakine/2d-gamedev-architect-skill --skill 2d-gamedev-architect-skill` |
 | **[Compact ZIP](https://sebakine.github.io/2d-gamedev-architect-skill/2d-gamedev-architect-skill.zip)** | Main skill from `main` with bundled roles, without repository extras | [Install with the CLI](docs/installation.md#compact-zip) · [SHA-256](https://sebakine.github.io/2d-gamedev-architect-skill/2d-gamedev-architect-skill.zip.sha256) |
 | **[Claude Official Directory](https://claude.ai/customize/plugins/id/3b3d677e-1a5e-47b3-9bcd-b6aff29e142c%40anthropic-plugin-directory?via=directory)** | Claude Code, Cowork &amp; Claude apps | One-click official plugin listing (independent review cadence) |
 | **[Standalone ZIP (v1.5.0)](https://github.com/sebakine/2d-gamedev-architect-skill/releases/download/v1.5.0/gda-skills-standalone.zip)** | Zero dependencies (no Rust, Python, or Node) | Extract all 13 folders (`gda` + 12 `gda-*`) directly into your agent's skills folder below |
@@ -116,7 +116,7 @@ For example, two points per pickup after a restart often means an event listener
 
 If a choice matters, GDA asks one question at a time. If you delegate, you get a short proposal in chat. For example, tap when the float dips. An early tap catches nothing. Ripples make the bite visible with audio off. Try one pond before adding a shop. Approve the build separately.
 
-[Explore the 13 genre guides](genres/) · [Set the creative direction](modules/03-art-audio-spec.md)
+[Explore the 13 genre guides](skills/2d-gamedev-architect-skill/genres/) · [Set the creative direction](skills/2d-gamedev-architect-skill/modules/03-art-audio-spec.md)
 
 ### From the brief to a playable build
 
@@ -130,16 +130,16 @@ Keep one pond and defer the shop. Allow three hours for the interaction and one 
 
 | In plain words | Route | What you get |
 |---|---|---|
-| I have a game idea, where do I start? | [`/pitch`](modules/01-discovery-gdd.md) | One meaningful choice or a brief with adjustable defaults |
-| What can I finish this weekend? | [`/plan`](modules/02-agile-roadmap.md) | One playable milestone with explicit cuts and acceptance tests |
-| Where did we leave off? | [`/resume`](modules/11-resume.md) | Saved decisions or a read-only check of the existing game, followed by one next step |
-| My character clips through walls | [`/debug`](modules/18-debug.md) | Root-cause repro, collision check, minimal fix and regression test |
-| My sprites look flat or have white fringes | [`/art`](modules/03-art-audio-spec.md) | Visual translator to real fixes: alpha/halos, filtering and lighting |
-| Hits feel weak | [`/juice`](modules/05-game-feel-juice.md) | Hitstop, anticipation, camera, layered audio and impact readability |
-| The game stutters on mobile | [`/optimize`](modules/17-optimize.md) | Device test, draw calls/memory audit and `p95`/`p99` frame budget |
-| Can we ship this build to Steam / itch.io? | [`/release`](modules/23-release.md) | Blockers, SteamPipe/butler checklists, evidence and rollback plan |
+| I have a game idea, where do I start? | [`/pitch`](skills/2d-gamedev-architect-skill/modules/01-discovery-gdd.md) | One meaningful choice or a brief with adjustable defaults |
+| What can I finish this weekend? | [`/plan`](skills/2d-gamedev-architect-skill/modules/02-agile-roadmap.md) | One playable milestone with explicit cuts and acceptance tests |
+| Where did we leave off? | [`/resume`](skills/2d-gamedev-architect-skill/modules/11-resume.md) | Saved decisions or a read-only check of the existing game, followed by one next step |
+| My character clips through walls | [`/debug`](skills/2d-gamedev-architect-skill/modules/18-debug.md) | Root-cause repro, collision check, minimal fix and regression test |
+| My sprites look flat or have white fringes | [`/art`](skills/2d-gamedev-architect-skill/modules/03-art-audio-spec.md) | Visual translator to real fixes: alpha/halos, filtering and lighting |
+| Hits feel weak | [`/juice`](skills/2d-gamedev-architect-skill/modules/05-game-feel-juice.md) | Hitstop, anticipation, camera, layered audio and impact readability |
+| The game stutters on mobile | [`/optimize`](skills/2d-gamedev-architect-skill/modules/17-optimize.md) | Device test, draw calls/memory audit and `p95`/`p99` frame budget |
+| Can we ship this build to Steam / itch.io? | [`/release`](skills/2d-gamedev-architect-skill/modules/23-release.md) | Blockers, SteamPipe/butler checklists, evidence and rollback plan |
 
-Browse all [29 routes](docs/commands.md), [5 engine guides](engines), and [13 genre guides](genres).
+Browse all [29 routes](docs/commands.md), [5 engine guides](skills/2d-gamedev-architect-skill/engines), and [13 genre guides](skills/2d-gamedev-architect-skill/genres).
 
 <a id="showcase"></a>
 ## Reference Showcases (2D Godot 4 + 2.5D Bevy Rust)
@@ -173,7 +173,7 @@ gda graph . --mermaid         # Export script dependency graph (Mermaid, DOT, or
 
 Also included in `v1.5.0` (or via `cargo install --path . --locked`): `gda init --engine <godot|unity|web|bevy> [--layered]` scaffolds a minimal game workspace without Python; `gda mcp` confines paths to the workspace by default (`--workspace` / `--allow-any-root`, plus `gda mcp config --host windsurf`); and `gda next --intent "my game crashes"` maps English or Spanish phrases to the state-gated route.
 
-[Engine evidence](docs/VERSION-SUPPORT.md) · [Benchmarks](docs/evaluation.md) · [GitHub Actions](docs/action.md) · [Frame pacing](docs/performance.md) · [CLI &amp; MCP](docs/cli.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md) · [Compatibility](docs/compatibility.md) · [Roadmap](ROADMAP.md)
+[Engine evidence](skills/2d-gamedev-architect-skill/docs/VERSION-SUPPORT.md) · [Benchmarks](docs/evaluation.md) · [GitHub Actions](docs/action.md) · [Frame pacing](docs/performance.md) · [CLI &amp; MCP](docs/cli.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md) · [Compatibility](docs/compatibility.md) · [Roadmap](ROADMAP.md)
 
 ## Contributing &amp; Security
 

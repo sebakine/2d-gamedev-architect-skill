@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / "skills/2d-gamedev-architect-skill"
 ZIP_EPOCH = (2026, 1, 1, 0, 0, 0)
 HOSTS = {
     "claude": (".claude-plugin/plugin.json", None),
@@ -35,7 +36,7 @@ def populate_skills(skills_root: Path) -> None:
     for name in (ROOT / "runtime-files.txt").read_text(encoding="utf8").splitlines():
         dst = skill / name
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / name, dst)
+        shutil.copyfile(SKILL / name, dst)
     router = skill / "SKILL.md"
     router.write_text(
         router.read_text(encoding="utf8").replace(

@@ -10,6 +10,7 @@ from xml.etree import ElementTree
 from scripts.indexnow import BASE, changed, local_file
 
 ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / "skills/2d-gamedev-architect-skill"
 WEB = ROOT / "dist/public"
 REPO = "https://github.com/sebakine/2d-gamedev-architect-skill"
 
@@ -24,7 +25,7 @@ class DistributionPages(unittest.TestCase):
         with zipfile.ZipFile(archive) as bundle:
             self.assertEqual(bundle.namelist(), [f"{name}/{e}" for e in entries])
             for entry in entries:
-                self.assertEqual(bundle.read(f"{name}/{entry}"), (ROOT / entry).read_bytes().replace(b"\r\n", b"\n"), entry)
+                self.assertEqual(bundle.read(f"{name}/{entry}"), (SKILL / entry).read_bytes().replace(b"\r\n", b"\n"), entry)
             self.assertLess(sum(i.file_size for i in bundle.infolist()), 25 * 1024**2)
         self.assertLess(archive.stat().st_size, 10 * 1024**2)
         checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -37,6 +38,15 @@ class DistributionPages(unittest.TestCase):
             for suffix in ("", ".sha256"):
                 self.assertIn(f'href="{archive.name}{suffix}"', text)
             self.assertIn(f"npx skills add sebakine/{name}", text)
+
+    def test_skill_folder_is_self_contained(self):
+        """skills.sh copies the whole folder holding SKILL.md, so a root one ships the repository."""
+        self.assertFalse((ROOT / "SKILL.md").exists())
+        files = {p.relative_to(SKILL).as_posix() for p in SKILL.rglob("*")
+                 if p.is_file() and "__pycache__" not in p.parts}
+        self.assertEqual(files, set((ROOT / "runtime-files.txt").read_text(encoding="utf8").splitlines()))
+        for name in ("LICENSE", "NOTICE"):
+            self.assertEqual((SKILL / name).read_text(encoding="utf8"), (ROOT / name).read_text(encoding="utf8"))
 
     def test_readme_parity(self):
         pages = [(ROOT / name).read_text(encoding="utf8") for name in ("README.md", "README.es.md")]
@@ -88,7 +98,7 @@ class DistributionPages(unittest.TestCase):
             local_file("https://sebakine.github.io/another-project/")
 
     def test_static_discovery(self):
-        routes = json.loads((ROOT / "routes.json").read_text())
+        routes = json.loads((SKILL / "routes.json").read_text())
         links = (WEB / "llms.txt").read_text(encoding="utf8")
         urls = {item.text for item in ElementTree.parse(WEB / "sitemap.xml").iterfind(".//{*}loc")}
         base = "https://sebakine.github.io/2d-gamedev-architect-skill/"
@@ -137,7 +147,7 @@ class DistributionPages(unittest.TestCase):
             self.assertIn(canonical, urls)
             self.assertIn(canonical, links)
             for route, module in routes.items():
-                self.assertIn(f'{REPO}/blob/main/{module}">{route}<span>', page)
+                self.assertIn(f'{REPO}/blob/main/skills/2d-gamedev-architect-skill/{module}">{route}<span>', page)
             for path in re.findall(r'(?:src|href)="([^"]+)"', page):
                 if path.startswith(REPO + "/blob/main/"):
                     self.assertTrue((ROOT / path.split("/blob/main/")[1]).is_file(), path)

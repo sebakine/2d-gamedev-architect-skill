@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def evaluate(trace):
-    routes = json.loads((ROOT / "routes.json").read_text())
+    routes = json.loads((ROOT / "skills/2d-gamedev-architect-skill/routes.json").read_text())
     phase = trace["expected_phase"]
     expected = routes[phase]
     # An explicit null represents a chat-only response. Missing fields still fail.

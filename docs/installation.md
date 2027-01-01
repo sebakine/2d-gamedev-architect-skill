@@ -35,7 +35,7 @@ This creates a single `2d-gamedev-architect-skill/SKILL.md` under the selected d
 
 ## skills.sh
 
-With Node and npm, preview discovery using `npx skills add sebakine/2d-gamedev-architect-skill --list`. Installing from the repository root can include unrelated source, tests and artwork. Prefer the ZIP or CLI for a compact installation.
+With Node and npm, run `npx skills add sebakine/2d-gamedev-architect-skill --skill 2d-gamedev-architect-skill`. It copies only the self-contained `skills/2d-gamedev-architect-skill` folder, without source, tests or artwork. Keep `--skill`: `--list` also shows `gda`, the copy packaged for the Claude plugin, and installing both would load duplicate instructions.
 
 ### Compact ZIP
 

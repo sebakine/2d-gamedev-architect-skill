@@ -116,8 +116,8 @@ def check_sources():
     check("NOTICE" in text("runtime-files.txt").splitlines(), "NOTICE missing from runtime-files.txt")
     check('license "Apache-2.0"' in text("packaging/homebrew/gda.rb.tmpl"), "Homebrew license mismatch")
     check('"license": "Apache-2.0"' in text("packaging/scoop/gda.json.tmpl"), "Scoop license mismatch")
-    roles = {p.stem for p in (ROOT / "agents").glob("*.md")}
-    routes = json.loads(text("routes.json"))
+    roles = {p.stem for p in (ROOT / "skills/2d-gamedev-architect-skill/agents").glob("*.md")}
+    routes = json.loads(text("skills/2d-gamedev-architect-skill/routes.json"))
     check(len(roles) == 12 and len(routes) == 29, "Review published role and route counts")
     for path in ("plugin.json", "gemini-extension.json", ".agents/plugins/marketplace.json"):
         manifest = json.loads(text(path))
@@ -128,7 +128,7 @@ def check_sources():
         check("Bevy" in manifest["description"], path)
         check(manifest.get("license") == "Apache-2.0", f"License mismatch in {path}")
     check(f"{len(roles)} specialist roles" in text("plugin.json"), "Stale role count")
-    check("Bevy" in text("SKILL.md").split("---")[1], "Missing Bevy discovery text")
+    check("Bevy" in text("skills/2d-gamedev-architect-skill/SKILL.md").split("---")[1], "Missing Bevy discovery text")
     if re.fullmatch(r"\d+\.\d+\.\d+", version):
         for doc in ("README.md", "README.es.md", "docs/action.md"):
             pins = re.findall(r"uses: sebakine/2d-gamedev-architect-skill@(v[\w.-]+)", text(doc))

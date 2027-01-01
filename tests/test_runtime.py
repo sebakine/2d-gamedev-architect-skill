@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -7,7 +8,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 BIN = BASE / 'target/release' / ('gda.exe' if os.name == 'nt' else 'gda')
-sys.path.insert(0, str(BASE / 'scripts'))
+sys.path.insert(0, str(BASE / 'skills/2d-gamedev-architect-skill/scripts'))
 from init_project import initialize
 from validate_state import validate
 
@@ -61,6 +62,29 @@ class Runtime(unittest.TestCase):
         proc = subprocess.run([BIN, 'install', '--host', 'codex', '--root', self.root], capture_output=True, timeout=15)
         self.assertEqual(proc.returncode, 2)
         self.assertEqual(marker.read_text(encoding='utf8'), 'custom')
+
+    def test_initializer_protects_checkout_but_not_installed_games(self):
+        source = Path(__file__).resolve().parents[1] / 'skills/2d-gamedev-architect-skill'
+
+        def run(base, nested, target):
+            skill = base / nested / '2d-gamedev-architect-skill'
+            for folder in ('scripts', 'templates'):
+                shutil.copytree(source / folder, skill / folder)
+            target.mkdir(parents=True, exist_ok=True)
+            return subprocess.run([sys.executable, '-B', skill / 'scripts/init_project.py', '--root', target, '--engine', 'web'],
+                                  capture_output=True, timeout=15)
+
+        for index, subfolder in enumerate(('.', 'examples/new-game')):
+            checkout = self.root / f'checkout{index}'
+            checkout.mkdir()
+            (checkout / 'runtime-files.txt').touch()
+            self.assertNotEqual(run(checkout, 'skills', checkout / subfolder).returncode, 0)
+            self.assertFalse((checkout / subfolder / 'docs').exists())
+        for index, nested in enumerate(('.claude/skills', 'skills')):
+            game = self.root / f'game{index}'
+            result = run(game, nested, game)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((game / 'docs/STATE.md').is_file())
 
     def test_invalid_memory(self):
         initialize(self.root, 'web')

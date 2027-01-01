@@ -17,7 +17,7 @@
 **2D GameDev Architect (GDA)** es una skill de IA de código abierto creada por [sebakine](https://github.com/sebakine) para desarrollar videojuegos 2D y 2.5D en **Godot 4, Unity, Phaser, KAPLAY y Bevy (Rust)**. Crea tu [primer prototipo jugable](docs/getting-started.md) con Claude Code, Codex, Antigravity, Cursor o Windsurf. ¿Ya tienes un juego? Usa la [CLI local en Rust](docs/cli.md) para revisar dependencias, transparencias de sprites y saturación de audio.
 
 ```bash
-npx skills add sebakine/2d-gamedev-architect-skill
+npx skills add sebakine/2d-gamedev-architect-skill --skill 2d-gamedev-architect-skill
 ```
 
 **¿Tu primer juego?** Prueba «Ayúdame a crear un juego de una habitación donde una luz revele una salida oculta. Propón un control, una forma de ganar y cómo reiniciar. Pregunta solo lo que cambie el juego». [Comprueba la primera partida](https://sebakine.github.io/2d-gamedev-architect-skill/es/first-play/) · [Compara resultados con y sin GDA](https://sebakine.github.io/2d-gamedev-architect-skill/es/benchmarks/)
@@ -42,7 +42,7 @@ En `main`, empieza con un **resumen de juego** en el chat. Pide un **hito jugabl
 <a id="workflow"></a>
 ## Cómo trabaja GDA
 
-GDA elige una de [29 rutas](docs/commands.md) para la tarea actual. Puedes hablarle en español, sin memorizar comandos. Los [12 perfiles de trabajo](agents) aportan criterios de diseño, arte, sonido, programación y pruebas cuando hacen falta.
+GDA elige una de [29 rutas](docs/commands.md) para la tarea actual. Puedes hablarle en español, sin memorizar comandos. Los [12 perfiles de trabajo](skills/2d-gamedev-architect-skill/agents) aportan criterios de diseño, arte, sonido, programación y pruebas cuando hacen falta.
 
 | Si te pasa esto | Prueba a pedirle |
 |---|---|
@@ -63,7 +63,7 @@ Elige **un solo método** por proyecto y abre una sesión nueva de tu asistente 
 
 | Método | Ideal para | Cómo empezar |
 |---|---|---|
-| **CLI `skills.sh`** | Instalación rápida multi-agente en terminal *(revisa con `--list`; la raíz del repo incluye archivos extra — usa el ZIP compacto o `gda install` para una copia ligera)* | `npx skills add sebakine/2d-gamedev-architect-skill` |
+| **CLI `skills.sh`** | Instalación rápida multi-agente en terminal *(copia una sola carpeta autocontenida; conserva `--skill`, el repo también guarda la copia del plugin de Claude)* | `npx skills add sebakine/2d-gamedev-architect-skill --skill 2d-gamedev-architect-skill` |
 | **[ZIP compacto](https://sebakine.github.io/2d-gamedev-architect-skill/2d-gamedev-architect-skill.zip)** | Skill principal de `main` con roles integrados, sin archivos extra del repositorio | [Instalar con la CLI](docs/installation.md#compact-zip) · [SHA-256](https://sebakine.github.io/2d-gamedev-architect-skill/2d-gamedev-architect-skill.zip.sha256) |
 | **[Directorio Oficial de Claude](https://claude.ai/customize/plugins/id/3b3d677e-1a5e-47b3-9bcd-b6aff29e142c%40anthropic-plugin-directory?via=directory)** | Claude Code, Cowork y Claude apps | Instalación oficial en 1 clic (ciclo de revisión independiente) |
 | **[ZIP independiente (v1.5.0)](https://github.com/sebakine/2d-gamedev-architect-skill/releases/download/v1.5.0/gda-skills-standalone.zip)** | Cero dependencias (sin Rust, Python ni Node) | Extrae las 13 carpetas (`gda` + 12 `gda-*`) directamente en la carpeta de skills de tu asistente |
@@ -116,7 +116,7 @@ Por ejemplo, si al reiniciar cada moneda suma dos puntos, suele quedar un evento
 
 Si falta una decisión importante, GDA pregunta de una en una. Si delegas, recibes una propuesta breve en el chat. Por ejemplo, toca la pantalla cuando se hunda el flotador. Si te adelantas, el pez escapa. Las ondas avisan de la picada incluso sin sonido. Prueba primero un estanque y deja la tienda para después. La programación se aprueba por separado.
 
-[Explorar las 13 guías de género](genres/) · [Definir la dirección creativa](modules/03-art-audio-spec.md)
+[Explorar las 13 guías de género](skills/2d-gamedev-architect-skill/genres/) · [Definir la dirección creativa](skills/2d-gamedev-architect-skill/modules/03-art-audio-spec.md)
 
 ### Del resumen al prototipo jugable
 
@@ -130,16 +130,16 @@ Conserva un estanque y deja la tienda para después. Dedica tres horas a la inte
 
 | En tus palabras | Ruta | Qué obtienes |
 |---|---|---|
-| Tengo una idea de juego, ¿por dónde empiezo? | [`/pitch`](modules/01-discovery-gdd.md) | Una decisión importante o un resumen con opciones ajustables |
-| ¿Qué puedo terminar este fin de semana? | [`/plan`](modules/02-agile-roadmap.md) | Un hito jugable con recortes explícitos y criterios de aceptación |
-| ¿Dónde quedamos? | [`/resume`](modules/11-resume.md) | Decisiones guardadas o revisión del juego en modo de solo lectura y un próximo paso |
-| Mi personaje atraviesa las paredes | [`/debug`](modules/18-debug.md) | Reproducción de causa raíz, revisión de colisiones, arreglo mínimo y test |
-| Mis sprites se ven planos o tienen bordes blancos | [`/art`](modules/03-art-audio-spec.md) | Traductor visual a ajustes reales: alfa/halos, filtrado e iluminación |
-| Los golpes no tienen fuerza | [`/juice`](modules/05-game-feel-juice.md) | Hitstop, anticipación, cámara, sonido y respuesta de impacto |
-| El juego da tirones en el móvil | [`/optimize`](modules/17-optimize.md) | Prueba en dispositivo, draw calls/memoria y presupuesto `p95`/`p99` |
-| ¿Podemos lanzar esta versión en Steam / itch.io? | [`/release`](modules/23-release.md) | Bloqueos, checklists de SteamPipe/butler, evidencia y plan de rollback |
+| Tengo una idea de juego, ¿por dónde empiezo? | [`/pitch`](skills/2d-gamedev-architect-skill/modules/01-discovery-gdd.md) | Una decisión importante o un resumen con opciones ajustables |
+| ¿Qué puedo terminar este fin de semana? | [`/plan`](skills/2d-gamedev-architect-skill/modules/02-agile-roadmap.md) | Un hito jugable con recortes explícitos y criterios de aceptación |
+| ¿Dónde quedamos? | [`/resume`](skills/2d-gamedev-architect-skill/modules/11-resume.md) | Decisiones guardadas o revisión del juego en modo de solo lectura y un próximo paso |
+| Mi personaje atraviesa las paredes | [`/debug`](skills/2d-gamedev-architect-skill/modules/18-debug.md) | Reproducción de causa raíz, revisión de colisiones, arreglo mínimo y test |
+| Mis sprites se ven planos o tienen bordes blancos | [`/art`](skills/2d-gamedev-architect-skill/modules/03-art-audio-spec.md) | Traductor visual a ajustes reales: alfa/halos, filtrado e iluminación |
+| Los golpes no tienen fuerza | [`/juice`](skills/2d-gamedev-architect-skill/modules/05-game-feel-juice.md) | Hitstop, anticipación, cámara, sonido y respuesta de impacto |
+| El juego da tirones en el móvil | [`/optimize`](skills/2d-gamedev-architect-skill/modules/17-optimize.md) | Prueba en dispositivo, draw calls/memoria y presupuesto `p95`/`p99` |
+| ¿Podemos lanzar esta versión en Steam / itch.io? | [`/release`](skills/2d-gamedev-architect-skill/modules/23-release.md) | Bloqueos, checklists de SteamPipe/butler, evidencia y plan de rollback |
 
-Explora las [29 rutas](docs/commands.md), [5 guías de motores](engines) y [13 guías de géneros](genres).
+Explora las [29 rutas](docs/commands.md), [5 guías de motores](skills/2d-gamedev-architect-skill/engines) y [13 guías de géneros](skills/2d-gamedev-architect-skill/genres).
 
 <a id="showcase"></a>
 ## Proyectos de referencia (2D Godot 4 + 2.5D Bevy Rust)
@@ -173,7 +173,7 @@ gda graph . --mermaid         # Exporta el grafo de scripts (Mermaid, DOT o JSON
 
 También incluido en `v1.5.0` (o compilando con `cargo install --path . --locked`): `gda init --engine <godot|unity|web|bevy> [--layered]` crea una estructura mínima de juego sin Python; `gda mcp` confina las rutas al workspace por defecto (`--workspace` / `--allow-any-root`, más `gda mcp config --host windsurf`); y `gda next --intent "el juego se cierra"` mapea frases en español o inglés a la ruta respetando el estado.
 
-[Pruebas por motor](docs/VERSION-SUPPORT.md) · [Benchmarks](docs/evaluation.md) · [GitHub Actions](docs/action.md) · [Fluidez FPS](docs/performance.md) · [CLI y MCP](docs/cli.md) · [Solución de problemas](docs/troubleshooting.md) · [FAQ](docs/faq.md) · [Compatibilidad](docs/compatibility.md) · [Hoja de ruta](ROADMAP.md)
+[Pruebas por motor](skills/2d-gamedev-architect-skill/docs/VERSION-SUPPORT.md) · [Benchmarks](docs/evaluation.md) · [GitHub Actions](docs/action.md) · [Fluidez FPS](docs/performance.md) · [CLI y MCP](docs/cli.md) · [Solución de problemas](docs/troubleshooting.md) · [FAQ](docs/faq.md) · [Compatibilidad](docs/compatibility.md) · [Hoja de ruta](ROADMAP.md)
 
 ## Contribuir y seguridad
 

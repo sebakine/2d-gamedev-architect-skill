@@ -87,7 +87,7 @@ class PhaseOne(unittest.TestCase):
         self.assertIn(f"Execute ONLY GDA phase `{expected}`", content)
         self.assertIn(decision["reason"], content)
         self.assertIn("test goal", content)
-        self.assertIn((BASE / decision["module"]).read_text(encoding="utf8"), content.replace("\r\n", "\n"))
+        self.assertIn((BASE / "skills/2d-gamedev-architect-skill" / decision["module"]).read_text(encoding="utf8"), content.replace("\r\n", "\n"))
         if requested == "/prototype" and expected != requested:
             self.assertNotIn("Build the smallest graybox", content)
 
@@ -209,7 +209,7 @@ class PhaseOne(unittest.TestCase):
             "farming-sim": "farming game", "survival": "supervivencia",
             "tower-defense": "tower defense",
         }
-        self.assertEqual(set(examples), {p.parent.name for p in (BASE / "genres").glob("*/GUIDE.md")})
+        self.assertEqual(set(examples), {p.parent.name for p in (BASE / "skills/2d-gamedev-architect-skill/genres").glob("*/GUIDE.md")})
         for slug, label in examples.items():
             with self.subTest(genre=slug):
                 goal = "Game Brief: " + label + ". No code yet."
@@ -246,7 +246,7 @@ class PhaseOne(unittest.TestCase):
         uris = {item["uri"] for item in resources}
         self.assertEqual(len(uris), 70)
         self.assertIn("gda://genre/boomer-shooter-25d", uris)
-        for path in (BASE / "templates").glob("*.md"):
+        for path in (BASE / "skills/2d-gamedev-architect-skill/templates").glob("*.md"):
             uri = "gda://template/" + path.name
             self.assertIn(uri, uris)
             content = self.rpc("resources/read", uri=uri)["result"]["contents"][0]
@@ -332,7 +332,7 @@ class PhaseOne(unittest.TestCase):
     def test_all_routes_support_legacy_mcp_client(self):
         self.cli("state", "init")
         self.cli("state", "set", "Loop=jump", "Slice=room", "Contracts=confirmed")
-        routes = json.loads((BASE / "routes.json").read_text(encoding="utf8"))
+        routes = json.loads((BASE / "skills/2d-gamedev-architect-skill/routes.json").read_text(encoding="utf8"))
         requests = [dict(jsonrpc="2.0", id=i, method="prompts/get",
                          params={"name": route, "arguments": {"root": str(self.root)}})
                     for i, route in enumerate(routes)]
@@ -351,14 +351,14 @@ class PhaseOne(unittest.TestCase):
         game = self.root / "bevy-game"
         game.mkdir()
         (game / "Cargo.toml").write_text('[package]\nname="g"\n[dependencies]\nbevy="0.17"\n', encoding="utf8")
-        subprocess.run([sys.executable, BASE / "scripts/init_project.py", "--engine", "bevy", "--root", str(game)],
+        subprocess.run([sys.executable, BASE / "skills/2d-gamedev-architect-skill/scripts/init_project.py", "--engine", "bevy", "--root", str(game)],
                        check=True, capture_output=True, timeout=15)
         self.assertTrue((game / "src/features/README.md").is_file())
         self.assertFalse((game / "src/features/Movement/Domain").exists())
         self.assertTrue((game / "docs/STATE.md").is_file())
-        subprocess.run([sys.executable, BASE / "scripts/init_project.py", "--engine", "bevy", "--root", str(game), "--layered"],
+        subprocess.run([sys.executable, BASE / "skills/2d-gamedev-architect-skill/scripts/init_project.py", "--engine", "bevy", "--root", str(game), "--layered"],
                        check=True, capture_output=True, timeout=15)
         self.assertTrue((game / "src/features/Movement/Domain").is_dir())
-        out = subprocess.check_output([sys.executable, BASE / "scripts/doctor.py", str(game)],
+        out = subprocess.check_output([sys.executable, BASE / "skills/2d-gamedev-architect-skill/scripts/doctor.py", str(game)],
                                       text=True, timeout=15)
         self.assertIn("Cargo.toml present", out)
