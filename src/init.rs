@@ -32,7 +32,11 @@ fn test_dir(engine: &str) -> &'static str {
 }
 
 fn check_conflicting_markers(root: &Path, engine: &str) -> Result<(), String> {
-    if root.join("SKILL.md").is_file() && root.join("routes.json").is_file() {
+    let repository = root.join("skills/2d-gamedev-architect-skill");
+    if [root, repository.as_path()]
+        .iter()
+        .any(|dir| dir.join("SKILL.md").is_file() && dir.join("routes.json").is_file())
+    {
         return Err("Choose a game directory outside the GDA skill repository".into());
     }
     let markers = crate::project::detect(root)?;
@@ -98,10 +102,13 @@ pub fn init_workspace(
     }
     check_conflicting_markers(&root, engine)?;
 
-    let initial_state = include_str!("../templates/STATE_TEMPLATE.md")
-        .replace("Engine=undecided", &format!("Engine={engine}"))
-        .replace("Locked=none", "Locked=Engine");
-    let lessons = include_str!("../templates/LESSONS_TEMPLATE.md").to_owned();
+    let initial_state =
+        include_str!("../skills/2d-gamedev-architect-skill/templates/STATE_TEMPLATE.md")
+            .replace("Engine=undecided", &format!("Engine={engine}"))
+            .replace("Locked=none", "Locked=Engine");
+    let lessons =
+        include_str!("../skills/2d-gamedev-architect-skill/templates/LESSONS_TEMPLATE.md")
+            .to_owned();
     let feat_readme = format!("{feat_root}/README.md");
 
     let mut starter_files: Vec<(String, String)> = vec![

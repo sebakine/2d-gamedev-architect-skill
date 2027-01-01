@@ -47,12 +47,12 @@ def main() -> None:
         write_bytes(archive, exe, binary.read_bytes(), 0o755)
         write_bytes(archive, "LICENSE", Path("LICENSE").read_bytes())
         write_bytes(archive, "NOTICE", Path("NOTICE").read_bytes())
-        write_bytes(archive, "REVIEW_PROTOCOL.md", Path("templates/REVIEW_PROTOCOL.md").read_bytes())
-        write_bytes(archive, "docs/VERSION-SUPPORT.md", Path("docs/VERSION-SUPPORT.md").read_bytes())
+        write_bytes(archive, "REVIEW_PROTOCOL.md", Path("skills/2d-gamedev-architect-skill/templates/REVIEW_PROTOCOL.md").read_bytes())
+        write_bytes(archive, "docs/VERSION-SUPPORT.md", Path("skills/2d-gamedev-architect-skill/docs/VERSION-SUPPORT.md").read_bytes())
         write_bytes(archive, "plugins.md", Path("docs/plugins.md").read_bytes())
         write_bytes(archive, "performance.md", Path("docs/performance.md").read_bytes())
         cli_doc = Path("docs/cli.md").read_text(encoding="utf8").replace(
-            "../templates/REVIEW_PROTOCOL.md", "REVIEW_PROTOCOL.md"
+            "../skills/2d-gamedev-architect-skill/templates/REVIEW_PROTOCOL.md", "REVIEW_PROTOCOL.md"
         )
         write_bytes(archive, "CLI.md", cli_doc.encode("utf8"))
         counts = Counter(p["name"] for p in packages)

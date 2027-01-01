@@ -18,7 +18,8 @@ def output(key, value):
 def fingerprint():
     digest = hashlib.sha256(subprocess.check_output(["rustc", "-vV"], cwd=BASE, timeout=15))
     files = ["Cargo.toml", "Cargo.lock", "build.rs", "runtime-files.txt", "adapters/hosts.json"]
-    files.extend((BASE / "runtime-files.txt").read_text(encoding="utf8").splitlines())
+    files.extend("skills/2d-gamedev-architect-skill/" + name
+                 for name in (BASE / "runtime-files.txt").read_text(encoding="utf8").splitlines())
     files.extend(p.relative_to(BASE).as_posix() for p in (BASE / "src").rglob("*.rs"))
     for name in sorted(files):
         digest.update(name.encode() + b"\0" + hashlib.sha256((BASE / name).read_bytes()).digest())

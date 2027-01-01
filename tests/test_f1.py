@@ -1,5 +1,6 @@
 """Offline bilingual CLI regression cases and release fan-in failures."""
 import json
+import re
 import tempfile
 import unittest
 import zipfile
@@ -40,6 +41,15 @@ class Intent(unittest.TestCase):
         self.assertEqual(coverage, set(evaluate.ROUTES) | {"-"})
         self.assertEqual(self.state.read_text(), self.ready)
         self.assertEqual(list(self.root.rglob("*.*")), [self.state])
+
+    def test_website_examples_reach_the_shown_route(self):
+        page = (evaluate.BASE / "site/index.html").read_text(encoding="utf8")
+        examples = re.findall(r'class="said"[^>]*>\{\{([^|]+)\|([^}]+)\}\}</p>\s*<div class="reply"><a[^>]*>(/[\w-]+)</a>', page)
+        self.assertEqual(len(examples), 5)
+        for *prompts, route in examples:
+            for prompt in prompts:
+                with self.subTest(prompt=prompt):
+                    self.assertEqual(evaluate.invoke(self.root, "next", ".", "--intent", prompt)["requested"], route)
 
     def test_first_game_playtest_and_doctor(self):
         self.state.unlink()

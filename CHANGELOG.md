@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- **Website:** One continuous animated night from the rooftop to the camp, with constellations that draw as you scroll. Lumen follows the page and lights the card you point at. Added example requests checked against the CLI, shortened the page and kept pause, reduced-motion and no-JavaScript support.
+- **Self-contained skill folder:** Moved the skill from the repository root to `skills/2d-gamedev-architect-skill/`, keeping its name. `npx skills add` now copies 81 files instead of the whole repository. Install with `--skill 2d-gamedev-architect-skill`, because the repository also holds the `gda` copy packaged for the Claude plugin. Links to the old root paths (`modules/`, `genres/`, `SKILL.md`) change.
+
 ## 1.5.0
 
 - **Security Hardening & Supply-Chain Integrity (`src/walk.rs`, `src/mcp.rs`, `src/main.rs`, `.github/`):**
@@ -27,7 +32,7 @@
 
 - Add a read-only Rust PNG audit with alpha coverage, directory-specific rules, byte limits, JSON and SARIF. The existing architecture scan still uses headers only.
 - Add optional English and Spanish phrase matching to `gda next ROOT --intent TEXT`. Ambiguous requests can be declined. Project state and prerequisites still apply.
-- Include the [engine evidence matrix](docs/VERSION-SUPPORT.md), version-specific guidance, visual checks and export and release checklists. Preserve the 7-tool, 69-resource and 29-prompt MCP interface.
+- Include the [engine evidence matrix](skills/2d-gamedev-architect-skill/docs/VERSION-SUPPORT.md), version-specific guidance, visual checks and export and release checklists. Preserve the 7-tool, 69-resource and 29-prompt MCP interface.
 - Update the bilingual setup guides and site. Distinguish the public 1.3.0 downloads from local development builds.
 - Verify portable payloads across matrix candidates before producing final checksums. Hosted builds and provenance verification remain pending.
 

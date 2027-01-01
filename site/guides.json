@@ -3,7 +3,7 @@
     "name": "GDA",
     "partner": "gemini-cli",
     "study": true,
-    "source": "modules/14-prototype.md",
+    "source": "skills/2d-gamedev-architect-skill/modules/14-prototype.md",
     "example": "01  Start → move\n02  Light off → blocked\n03  Light on → win\n04  Retry × 2 → reset",
     "en": {
       "topic": "Test your first playable game",

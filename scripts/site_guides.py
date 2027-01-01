@@ -164,7 +164,7 @@ def render(slug, item, lang, url, repo, download, image):
 <p>{tr('Use the same prompt with and without GDA. Keep the control workspace free of skills.', 'Usa el mismo prompt con y sin GDA. Mantén el proyecto de control libre de skills.') if slug == 'benchmarks' else introduction}</p>
 <p><a class="link" href="{root}{route('beginners' if slug == 'benchmarks' else 'benchmarks', lang)}">{tr('Try a PNG and WAV check','Prueba con PNG y WAV') if slug == 'benchmarks' else tr('Compare debugging with and without GDA','Compara la depuración con y sin GDA')}</a></p>
 <p><a class="link" href="{home}#install">{tr('Install GDA','Instala GDA')}</a> · <a class="link" href="{download}">{tr('Download ZIP','Descargar ZIP')}</a></p>
-<p><a class="link" href="{repo}/blob/main/docs/VERSION-SUPPORT.md">{tr('Tested versions and limits','Versiones probadas y límites')}</a></p>
+<p><a class="link" href="{repo}/blob/main/skills/2d-gamedev-architect-skill/docs/VERSION-SUPPORT.md">{tr('Tested versions and limits','Versiones probadas y límites')}</a></p>
 </aside></div>
 <a class="guide-next" href="{root}{route(related, lang)}"><span class="eyebrow">{tr('Related guide','Guía relacionada')} / {escape(target['name'])}</span><strong>{escape(target[lang]['title'])} →</strong></a>
 </article>

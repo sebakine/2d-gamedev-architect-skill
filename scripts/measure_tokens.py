@@ -1,7 +1,7 @@
 from pathlib import Path
 import tiktoken
 
-base = Path(__file__).resolve().parents[1]
+base = Path(__file__).resolve().parents[1] / 'skills/2d-gamedev-architect-skill'
 encoder = tiktoken.get_encoding('o200k_base')
 for pattern, limit in [('SKILL.md', 1000), ('templates/STATE_TEMPLATE.md', 350),
                        ('modules/*.md', 1500), ('engines/*/*.md', 1000),
